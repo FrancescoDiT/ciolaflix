@@ -11,7 +11,7 @@ export function SwitchAuthLink({ to, children }: { to: "/login" | "/signup"; chi
   return (
     <Link
       href={next === "/" ? to : { pathname: to, query: { next } }}
-      className="inline-block py-2 font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+      className="inline-block rounded-sm py-2.5 font-semibold underline underline-offset-4 hover:text-play"
     >
       {children}
     </Link>

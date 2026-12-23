@@ -1,81 +1,87 @@
 package xyz.fdt.ciolaflix.auth;
 
-import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
-import org.springframework.resilience.annotation.Retryable;
-import org.springframework.security.crypto.factory.PasswordEncoderFactories;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import xyz.fdt.ciolaflix.api.model.ErrorCode;
 import xyz.fdt.ciolaflix.api.model.LoginRequest;
 import xyz.fdt.ciolaflix.api.model.SignupRequest;
 import xyz.fdt.ciolaflix.shared.ApiException;
+import xyz.fdt.ciolaflix.shared.RetryOnDeadlock;
+import xyz.fdt.ciolaflix.shared.SecurityLog;
 
-/** InnoDB may pick a legitimate write as the victim of a deadlock: in that case the transaction is repeated. */
+/** Passwords are hashed outside the transactions: it is slow, and would keep a database connection busy meanwhile. */
 @Service
-@Retryable(includes = PessimisticLockingFailureException.class, maxRetries = 4, delay = 20, jitter = 20)
+@RetryOnDeadlock
 class AuthService {
 
-    record Session(User user, RefreshTokens.Issued refreshToken) {
+    record SignedIn(User user, OpenSession session) {
     }
 
-    private static final int BCRYPT_MAX_BYTES = 72;
-
-    private final PasswordEncoder encoder = PasswordEncoderFactories.createDelegatingPasswordEncoder();
-    private final String unknownUserHash = encoder.encode("unknown-user");
     private final UserRepository users;
-    private final RefreshTokens refreshTokens;
+    private final Passwords passwords;
+    private final Sessions sessions;
+    private final TransactionTemplate transactions;
 
-    AuthService(UserRepository users, RefreshTokens refreshTokens) {
+    AuthService(UserRepository users, Passwords passwords, Sessions sessions, TransactionTemplate transactions) {
         this.users = users;
-        this.refreshTokens = refreshTokens;
+        this.passwords = passwords;
+        this.sessions = sessions;
+        this.transactions = transactions;
     }
 
-    @Transactional
-    public Session signup(SignupRequest request) {
-        if (tooLong(request.getPassword())) {
+    public SignedIn signup(SignupRequest request) {
+        if (Passwords.tooLong(request.getPassword())) {
             throw ApiException.invalidField("password", "Size");
         }
-        User user = new User(request.getEmail(), encoder.encode(request.getPassword()),
+        User user = new User(request.getEmail(), passwords.hash(request.getPassword()),
                 User.requireName("firstName", request.getFirstName()),
-                User.requireName("lastName", request.getLastName()), request.getPreferredLocale());
+                User.requireName("lastName", request.getLastName()),
+                UserMapper.toLanguage(request.getPreferredLocale()));
+        SignedIn signedIn;
         try {
-            users.saveAndFlush(user);
+            signedIn = transactions.execute(tx -> new SignedIn(users.saveAndFlush(user), sessions.open(user, false)));
         } catch (DataIntegrityViolationException e) {
-            throw new ApiException(HttpStatus.CONFLICT, ErrorCode.EMAIL_TAKEN, "Email already registered", e);
+            if (isDuplicateEmail(e)) {
+                throw new ApiException(HttpStatus.CONFLICT, ErrorCode.EMAIL_TAKEN, "Email already registered", e);
+            }
+            throw e;
         }
-        return new Session(user, refreshTokens.open(user.getId(), false));
+        SecurityLog.allowed("Sign-up", user.getId());
+        return signedIn;
     }
 
-    /** The hash comparison also runs for unknown emails, so timing does not reveal which ones exist. */
-    @Transactional
-    public Session login(LoginRequest request) {
+    public SignedIn login(LoginRequest request) {
         User user = users.findByEmail(normalize(request.getEmail())).orElse(null);
-        boolean matches = !tooLong(request.getPassword())
-                && encoder.matches(request.getPassword(), user == null ? unknownUserHash : user.getPasswordHash());
-        if (user == null || !matches) {
+        boolean remember = Boolean.TRUE.equals(request.getRememberMe());
+        SignedIn signedIn = passwords.match(request.getPassword(), user)
+                ? transactions.execute(tx -> users.findUnchanged(user.getId(), user.getPasswordHash())
+                        .map(current -> new SignedIn(current, sessions.open(current, remember))).orElse(null))
+                : null;
+        if (signedIn == null) {
+            SecurityLog.denied("Login", user == null ? null : user.getId());
             throw new ApiException(HttpStatus.UNAUTHORIZED, ErrorCode.BAD_CREDENTIALS, "Wrong email or password");
         }
-        return new Session(user, refreshTokens.open(user.getId(), Boolean.TRUE.equals(request.getRememberMe())));
+        SecurityLog.allowed("Login", user.getId());
+        return signedIn;
     }
 
-    @Transactional
     public void createAdmin(String email, String password) {
-        if (tooLong(password)) {
+        if (Passwords.tooLong(password)) {
             throw new IllegalStateException("The administrator password must not exceed 72 bytes");
         }
-        users.save(User.admin(email, encoder.encode(password)));
+        users.save(User.admin(email, passwords.hash(password)));
     }
 
     static String normalize(String email) {
         return email.strip().toLowerCase(Locale.ROOT);
     }
 
-    private static boolean tooLong(String password) {
-        return password.getBytes(StandardCharsets.UTF_8).length > BCRYPT_MAX_BYTES;
+    private static boolean isDuplicateEmail(DataIntegrityViolationException e) {
+        return e.getCause() instanceof ConstraintViolationException violation
+                && "uk_users_email".equals(violation.getConstraintName());
     }
 }

@@ -53,10 +53,13 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   res.end(Buffer.from(await response.arrayBuffer()));
 }
 
-createServer((req, res) => {
+const server = createServer((req, res) => {
   handle(req, res).catch((error: unknown) => {
     console.error(error);
     if (!res.headersSent) res.writeHead(500);
     res.end();
   });
-}).listen(port, () => console.log(`Mock API on http://localhost:${port}/api/v1`));
+});
+// Longer than Next.js keeps its connections: a request on one that is being closed here would become a 500.
+server.keepAliveTimeout = 60_000;
+server.listen(port, () => console.log(`Mock API on http://localhost:${port}/api/v1`));

@@ -1,10 +1,9 @@
 import "server-only";
 
 import { notFound } from "next/navigation";
-import { ApiError } from "@/lib/api/errors";
-import { getPlayback } from "@/lib/api/server";
-import type { AppLocale, MediaKey, PlaybackSource } from "@/lib/api/types";
-import type { EpisodeRef } from "@/features/player/use-progress-saver";
+import { ApiError, orNull } from "@/lib/api/errors";
+import { getPlayback, getSeason } from "@/lib/api/server";
+import type { EpisodeRef, MediaKey, PlaybackSource, SeasonDetail } from "@/lib/api/types";
 
 /** A title that does not exist shows the "not found" page; other errors reach error.tsx, which offers "try again". */
 export async function orNotFound<T>(request: Promise<T>): Promise<T> {
@@ -16,16 +15,10 @@ export async function orNotFound<T>(request: Promise<T>): Promise<T> {
   }
 }
 
-/** null when the source cannot be known: the page stays usable. */
-export async function loadPlayback(
-  locale: AppLocale,
-  { mediaType, tmdbId }: MediaKey,
-  episode: EpisodeRef | null,
-): Promise<PlaybackSource | null> {
-  try {
-    return await getPlayback(locale, mediaType, tmdbId, episode?.seasonNumber, episode?.episodeNumber);
-  } catch (error) {
-    if (error instanceof ApiError) return null;
-    throw error;
-  }
+export function loadPlayback({ mediaType, tmdbId }: MediaKey, episode: EpisodeRef | null): Promise<PlaybackSource | null> {
+  return orNull(getPlayback(mediaType, tmdbId, episode?.seasonNumber, episode?.episodeNumber));
+}
+
+export function loadSeason(...args: Parameters<typeof getSeason>): Promise<SeasonDetail | null> {
+  return orNull(getSeason(...args));
 }

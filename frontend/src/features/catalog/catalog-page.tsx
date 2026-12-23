@@ -1,15 +1,16 @@
-import { CompassIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { PageHeader } from "@/components/layout/page-header";
 import { GridSkeleton, RowSkeleton } from "@/components/media/skeletons";
-import { ApiError } from "@/lib/api/errors";
-import { discover, getCollection, getGenres } from "@/lib/api/server";
-import type { CollectionName, Genre, MediaType } from "@/lib/api/types";
+import { discover, getCollection } from "@/lib/api/server";
+import type { CollectionName, MediaType } from "@/lib/api/types";
+import { CATALOG_PATHS } from "@/lib/media-href";
 import { firstParam, pageParam, positiveInt } from "@/lib/params";
 import { GenreFilter } from "./genre-filter";
+import { GenreRow } from "./genre-row";
+import { loadGenres } from "./load-genres";
 import { MediaGridSection } from "./media-grid-section";
 import { MediaRowSection } from "./media-row-section";
 
@@ -22,17 +23,6 @@ const COLLECTIONS = {
 } as const satisfies Record<CollectionName, Record<MediaType, string>>;
 
 const COLLECTION_NAMES = Object.keys(COLLECTIONS) as CollectionName[];
-const PATHS = { movie: "/movies", tv: "/tv" } as const;
-
-/** Filters are an aid: if the genres do not arrive, the page works all the same. */
-async function loadGenres(mediaType: MediaType): Promise<Genre[] | null> {
-  try {
-    return await getGenres(await getLocale(), mediaType);
-  } catch (error) {
-    if (error instanceof ApiError) return null;
-    throw error;
-  }
-}
 
 function parseFilters(searchParams: CatalogSearchParams) {
   return {
@@ -47,23 +37,26 @@ export async function catalogMetadata(mediaType: MediaType, searchParams: Catalo
   const t = await getTranslations("catalog");
   const { genreId, collection } = parseFilters(searchParams);
   const section = t(mediaType === "movie" ? "moviesTitle" : "tvTitle");
-  const genre = genreId ? (await loadGenres(mediaType))?.find(({ id }) => id === genreId) : undefined;
+  const genre = genreId ? (await loadGenres(await getLocale(), mediaType))?.find(({ id }) => id === genreId) : undefined;
   if (genre) return { title: `${genre.name}, ${section}` };
   return { title: collection ? t(COLLECTIONS[collection][mediaType]) : section };
 }
 
 export async function CatalogPage({ mediaType, searchParams }: { mediaType: MediaType; searchParams: CatalogSearchParams }) {
-  const [t, locale, genres] = await Promise.all([getTranslations("catalog"), getLocale(), loadGenres(mediaType)]);
+  const [t, locale] = await Promise.all([getTranslations("catalog"), getLocale()]);
+  const genres = await loadGenres(locale, mediaType);
   const { hasGenre, genreId, collection, page } = parseFilters(searchParams);
-  const basePath = PATHS[mediaType];
+  const basePath = CATALOG_PATHS[mediaType];
   const section = t(mediaType === "movie" ? "moviesTitle" : "tvTitle");
   const genre = genres?.find(({ id }) => id === genreId);
   // Without the genre list there is no telling whether one is wrong: try it anyway.
   const isUnknownGenre = hasGenre && (genreId === undefined || (genres !== null && !genre));
 
+  // No genre has the number 0: a collection and an unknown genre have no link of their own.
+  const selected = hasGenre || collection ? (genreId ?? 0) : undefined;
   const header = (title: string, intro?: string) => (
-    <PageHeader title={title} intro={intro}>
-      {genres ? <GenreFilter genres={genres} basePath={basePath} selected={hasGenre ? (genreId ?? 0) : undefined} /> : null}
+    <PageHeader title={title} intro={intro} mediaType={mediaType}>
+      {genres ? <GenreFilter genres={genres} basePath={basePath} selected={selected} /> : null}
     </PageHeader>
   );
 
@@ -71,7 +64,9 @@ export async function CatalogPage({ mediaType, searchParams }: { mediaType: Medi
     return (
       <>
         {header(section)}
-        <EmptyState icon={CompassIcon} title={t("unknownGenreTitle")} text={t("unknownGenreText")} />
+        <div className="page-gutter pt-10">
+          <EmptyState figure="search" title={t("unknownGenreTitle")} text={t("unknownGenreText")} />
+        </div>
       </>
     );
   }
@@ -85,9 +80,13 @@ export async function CatalogPage({ mediaType, searchParams }: { mediaType: Medi
     return (
       <>
         {header(genre?.name ?? (collection ? t(COLLECTIONS[collection][mediaType]) : section))}
-        <div className="page-gutter">
+        <div className="page-gutter pt-10">
           <Suspense key={`${filter}-${page}`} fallback={<GridSkeleton />}>
-            <MediaGridSection load={load} hrefFor={(target) => `${basePath}?${filter}&page=${target}`} />
+            <MediaGridSection
+              load={load}
+              hrefFor={(target) => `${basePath}?${filter}&page=${target}`}
+              empty={<EmptyState figure="play" title={t("noTitles")} text={t("noTitlesText")} />}
+            />
           </Suspense>
         </div>
       </>
@@ -97,7 +96,7 @@ export async function CatalogPage({ mediaType, searchParams }: { mediaType: Medi
   return (
     <>
       {header(section, t(mediaType === "movie" ? "moviesIntro" : "tvIntro"))}
-      <div className="space-y-12">
+      <div className="space-y-12 pt-10">
         {COLLECTION_NAMES.map((name) => (
           <Suspense key={name} fallback={<RowSkeleton />}>
             <MediaRowSection
@@ -106,6 +105,9 @@ export async function CatalogPage({ mediaType, searchParams }: { mediaType: Medi
               load={() => getCollection(locale, mediaType, name)}
             />
           </Suspense>
+        ))}
+        {genres?.map((item) => (
+          <GenreRow key={item.id} genre={item} mediaType={mediaType} href={`${basePath}?genre=${item.id}`} />
         ))}
       </div>
     </>

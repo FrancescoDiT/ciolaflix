@@ -1,12 +1,18 @@
 // @vitest-environment node
+import { unstable_getResponseFromNextConfig } from "next/experimental/testing/server";
 import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
+import nextConfig from "../next.config";
 import proxy from "./proxy";
 
 function visit(path: string, headers: Record<string, string>) {
   const response = proxy(new NextRequest(`http://localhost:3000${path}`, { headers }));
   const location = response.headers.get("location");
   return { response, path: location && new URL(location).pathname + new URL(location).search };
+}
+
+async function configHeaders(path: string) {
+  return (await unstable_getResponseFromNextConfig({ url: `http://localhost:3000${path}`, nextConfig })).headers;
 }
 
 describe("automatic language", () => {
@@ -35,6 +41,35 @@ it("every response has a policy with a different nonce", () => {
   const policy = () => visit("/it", {}).response.headers.get("Content-Security-Policy") ?? "";
   const first = policy();
   expect(first).toMatch(/script-src 'self' 'nonce-[^']+' 'strict-dynamic'/);
-  expect(first).toContain("frame-src https://www.youtube-nocookie.com;");
   expect(first).not.toBe(policy());
+});
+
+describe("player pages", () => {
+  const PLAYER_PAGES = ["/embed/movie/27205?lang=en", "/embed/tv/1396/1/2?lang=it&startAt=60"];
+  const OTHER_PAGES = ["/it", "/en/movies/27205?play=1", "/it/embed/movie/27205", "/it/embedded"];
+  const policy = (path: string) => visit(path, {}).response.headers.get("Content-Security-Policy");
+
+  it.each([...PLAYER_PAGES, "/embed"])("%s is not moved to a language", (path) => {
+    const { response, path: location } = visit(path, { "accept-language": "en" });
+    expect(location).toBeNull();
+    expect(response.headers.get("x-middleware-rewrite")).toBeNull();
+  });
+
+  it("a path that only looks like one is moved", () => {
+    expect(visit("/embedded", { "accept-language": "en" }).path).toBe("/en/embedded");
+  });
+
+  it.each(PLAYER_PAGES)("%s can be put in a frame by this site only", async (path) => {
+    expect(policy(path)).toContain("frame-ancestors 'self'");
+    expect((await configHeaders(path)).get("X-Frame-Options")).toBe("SAMEORIGIN");
+  });
+
+  it.each(OTHER_PAGES)("%s cannot be put in a frame", async (path) => {
+    expect(policy(path)).toContain("frame-ancestors 'none'");
+    expect((await configHeaders(path)).get("X-Frame-Options")).toBe("DENY");
+  });
+
+  it("they have the same script policy as the others", () => {
+    expect(policy("/embed/movie/1")).toMatch(/script-src 'self' 'nonce-[^']+' 'strict-dynamic';/);
+  });
 });

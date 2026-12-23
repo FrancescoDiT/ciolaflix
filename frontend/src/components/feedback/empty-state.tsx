@@ -1,16 +1,20 @@
-import { cn } from "cn";
-import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { DotGrid } from "@/components/react-bits/dot-grid";
+import type { Figure } from "@/components/react-bits/dot-grid-engine";
 
-type EmptyStateProps = { icon?: LucideIcon; title: string; text?: string; action?: ReactNode; className?: string };
+type EmptyStateProps = { figure: Figure; title: string; text: string; action?: ReactNode };
 
-export function EmptyState({ icon: Icon, title, text, action, className }: EmptyStateProps) {
+/** Takes the place of a whole list: a panel where the dots draw what would fill it, or what went wrong. */
+export function EmptyState({ figure, title, text, action }: EmptyStateProps) {
   return (
-    <div className={cn("mx-auto flex max-w-md flex-col items-center gap-3 px-4 py-14 text-center", className)}>
-      {Icon ? <Icon aria-hidden="true" className="size-10 text-muted-foreground" /> : null}
-      <h2 className="font-display text-3xl leading-none font-extrabold tracking-tight">{title}</h2>
-      {text ? <p className="text-muted-foreground">{text}</p> : null}
-      {action ? <div className="mt-3">{action}</div> : null}
+    <div className="relative isolate grid gap-6 overflow-hidden rounded-2xl bg-card p-6 sm:min-h-96 sm:grid-cols-2 sm:gap-10 sm:p-10 lg:p-14">
+      <DotGrid figure={figure} />
+      <div data-dots="clear" className="flex flex-col items-start justify-center sm:self-center">
+        <h2 className="heading-section text-balance wrap-anywhere">{title}</h2>
+        <p className="mt-3 max-w-md text-lg text-pretty text-muted-foreground">{text}</p>
+        {action ? <div className="mt-6">{action}</div> : null}
+      </div>
+      <div data-dots="figure" className="max-sm:order-first max-sm:h-44" />
     </div>
   );
 }

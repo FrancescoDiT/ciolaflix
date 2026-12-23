@@ -39,9 +39,13 @@ public abstract class IntegrationTest {
     @BeforeEach
     void cleanState() {
         TmdbStub.reset();
-        tmdbCache.clear();
+        clearTmdbCache();
         limiter.reset();
         jdbc.update("delete from users");
-        jdbc.update("delete from media");
+        jdbc.update("delete from titles");
+    }
+
+    protected void clearTmdbCache() {
+        tmdbCache.clear();
     }
 }

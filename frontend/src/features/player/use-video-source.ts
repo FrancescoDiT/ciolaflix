@@ -1,21 +1,24 @@
 "use client";
 
 import { useEffect, type RefObject } from "react";
-import type { PlaybackSource } from "@/lib/api/types";
+import type { PlayableSource } from "./playable-source";
 
 const HLS_TYPE = "application/vnd.apple.mpegurl";
 
-/** Connects the source to the video. hls.js is downloaded only if needed, where the browser cannot read HLS by itself. */
+/** Only Safari has it. Chromium reads HLS by itself too, but gives up for good as soon as the connection is lost. */
+const readsHlsWell = (video: HTMLVideoElement) => "webkitShowPlaybackTargetPicker" in video && video.canPlayType(HLS_TYPE) !== "";
+
+/** Connects the source to the video. hls.js is downloaded only if needed, where the browser cannot read HLS well by itself. */
 export function useVideoSource(
   videoRef: RefObject<HTMLVideoElement | null>,
-  { kind, url }: Pick<PlaybackSource, "kind" | "url">,
+  { kind, url }: PlayableSource,
   attempt: number,
   onFatalError: () => void,
 ) {
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || !url) return undefined;
-    if (kind !== "hls" || video.canPlayType(HLS_TYPE)) {
+    if (!video) return undefined;
+    if (kind !== "hls" || readsHlsWell(video)) {
       video.src = url;
       return () => {
         video.removeAttribute("src");

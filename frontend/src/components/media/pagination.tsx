@@ -20,13 +20,13 @@ export function Pagination({ page, totalPages, hrefFor, onChange }: PaginationPr
     const isAvailable = target >= 1 && target <= totalPages;
     if (!isAvailable || !hrefFor) {
       return (
-        <Button variant="outline" size="icon" aria-label={label} disabled={!isAvailable} onClick={onChange && (() => onChange(target))}>
+        <Button variant="secondary" size="icon" aria-label={label} disabled={!isAvailable} onClick={onChange && (() => onChange(target))}>
           {icon}
         </Button>
       );
     }
     return (
-      <Button variant="outline" size="icon" asChild>
+      <Button variant="secondary" size="icon" asChild>
         <Link href={hrefFor(target)} aria-label={label}>
           {icon}
         </Link>
@@ -37,7 +37,7 @@ export function Pagination({ page, totalPages, hrefFor, onChange }: PaginationPr
   return (
     <nav aria-label={t("label")} className="mt-12 flex items-center justify-center gap-4">
       {step(page - 1, t("previous"), <ChevronLeftIcon aria-hidden="true" />)}
-      <span className="text-sm tabular-nums">{t("status", { page, total: totalPages })}</span>
+      <span className="font-semibold tabular-nums">{t("status", { page, total: totalPages })}</span>
       {step(page + 1, t("next"), <ChevronRightIcon aria-hidden="true" />)}
     </nav>
   );

@@ -1,7 +1,7 @@
 import type { ErrorCode, FieldError, Problem } from "./types";
 
 /** Codes from the contract plus those that arise in the client, when the response does not arrive or cannot be read. */
-export type AppErrorCode = ErrorCode | "NETWORK";
+type AppErrorCode = ErrorCode | "NETWORK";
 
 export class ApiError extends Error {
   readonly code: AppErrorCode;
@@ -52,4 +52,14 @@ export async function unwrap<T>(request: Promise<FetchResult<T>>): Promise<T> {
   }
   if (!result.response.ok) throw toApiError(result.response, result.error);
   return result.data as T;
+}
+
+/** null when the API fails, for what a page can do without. Other errors are defects of the code and reach error.tsx. */
+export async function orNull<T>(request: Promise<T>): Promise<T | null> {
+  try {
+    return await request;
+  } catch (error) {
+    if (error instanceof ApiError) return null;
+    throw error;
+  }
 }

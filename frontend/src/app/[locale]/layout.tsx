@@ -1,12 +1,14 @@
+import { cn } from "cn";
 import type { Metadata, Viewport } from "next";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { Footer } from "@/components/layout/footer";
+import { BottomBar } from "@/components/layout/main-nav";
 import { Navbar } from "@/components/layout/navbar";
 import { Providers } from "@/components/providers";
-import { bigShoulders, figtree } from "@/fonts";
+import { fontVariables } from "@/fonts";
 import { routing } from "@/i18n/routing";
 import "../globals.css";
 
@@ -23,9 +25,11 @@ export async function generateMetadata({ params }: LayoutProps<"/[locale]">): Pr
 }
 
 export const viewport: Viewport = {
+  // The page also covers the area of the notch and of the home indicator: bars and root element keep clear of it.
+  viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
-    { media: "(prefers-color-scheme: light)", color: "#f8f9fc" },
+    { media: "(prefers-color-scheme: dark)", color: "#150e38" },
+    { media: "(prefers-color-scheme: light)", color: "#f7f5ff" },
   ],
 };
 
@@ -37,22 +41,30 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
 
   return (
     // next-themes writes the theme class before hydration.
-    <html lang={locale} className={`${bigShoulders.variable} ${figtree.variable}`} suppressHydrationWarning>
-      <body className="flex min-h-svh flex-col">
+    <html
+      lang={locale}
+      className={cn(
+        fontVariables,
+        "scroll-pb-[calc(var(--bottom-bar)+1.75rem)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] short:scroll-pt-6",
+      )}
+      suppressHydrationWarning
+    >
+      <body className="relative flex min-h-svh flex-col">
         <NextIntlClientProvider>
           <Providers nonce={nonce}>
             <a
               href="#content"
-              className="fixed top-3 left-3 z-50 -translate-y-20 rounded-full bg-foreground px-5 py-2.5 font-semibold text-background transition focus:translate-y-0"
+              className="fixed top-3 left-3 z-50 -translate-y-20 rounded-lg bg-foreground px-5 py-2.5 font-semibold text-background transition focus:translate-y-0"
             >
               {t("skipToContent")}
             </a>
             <Navbar />
             {/* At least as tall as the screen: the footer is not seen jumping while content arrives. */}
-            <main id="content" tabIndex={-1} className="min-h-svh flex-1 outline-none">
+            <main id="content" tabIndex={-1} className="min-h-svh flex-1">
               {children}
             </main>
-            <Footer />
+            <Footer year={new Date().getFullYear()} />
+            <BottomBar />
           </Providers>
         </NextIntlClientProvider>
       </body>

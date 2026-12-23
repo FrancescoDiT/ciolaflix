@@ -14,9 +14,13 @@ const nextConfig: NextConfig = {
   pageExtensions: process.env.NODE_ENV === "development" ? ["tsx", "ts", "dev.tsx"] : ["tsx", "ts"],
   poweredByHeader: false,
   agentRules: false,
+  // The badge would sit on the play button, once in the page and once in the player's frame. Errors are still shown.
+  devIndicators: false,
   experimental: { agentUpgrade: false },
   images: {
     remotePatterns: [{ protocol: "https", hostname: "image.tmdb.org", pathname: "/t/p/**" }],
+    // No file asked of TMDB is wider than 1280 px. The larger sizes of the default list would only be copies of it.
+    deviceSizes: [640, 750, 828, 1080, 1200],
     // TMDB files never change for a given path.
     minimumCacheTTL: 60 * 60 * 24 * 30,
   },
@@ -36,6 +40,8 @@ const nextConfig: NextConfig = {
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
         ],
       },
+      // The player pages are shown in a frame by the title pages. The last value given for a header applies.
+      { source: "/embed/:path*", headers: [{ key: "X-Frame-Options", value: "SAMEORIGIN" }] },
     ];
   },
 };

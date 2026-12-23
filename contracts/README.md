@@ -23,6 +23,9 @@ together.
 ## Main choices
 
 - **Idempotent actions with PUT and DELETE on the resource**, instead of `POST /add` and `DELETE` with a body.
+  Deleting the account is `POST /me/deletion`, because it needs the password and `DELETE` takes no body.
+- **The server decides what to resume**: `/me/progress` returns the episode to play, so the client does not work out the
+  next one.
 - **Lists that include metadata**: `/me/favorites`, `/me/watchlist` and `/me/progress` return title and poster, so the
   client no longer makes one request per item.
 - **Typed, normalised catalogue responses**, instead of raw TMDB JSON.

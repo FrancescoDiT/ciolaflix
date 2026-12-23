@@ -5,7 +5,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
-import xyz.fdt.ciolaflix.api.model.UserRole;
+import xyz.fdt.ciolaflix.shared.Role;
 
 /**
  * Creates the first administrator. This happens before the server accepts requests, so nobody can sign up first with
@@ -49,7 +49,7 @@ class AdminBootstrap implements SmartInitializingSingleton {
             }
             auth.createAdmin(credentials.email(), credentials.password());
             log.info("First administrator created");
-        } else if (existing.getRole() != UserRole.ADMIN) {
+        } else if (existing.getRole() != Role.ADMIN) {
             log.warn("ADMIN_EMAIL belongs to a regular user, who has not been promoted");
         }
     }

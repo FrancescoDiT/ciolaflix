@@ -37,9 +37,11 @@ function detail(title, language) {
     runtime: title.type === "movie" ? 136 : undefined,
     created_by: [],
     seasons: title.type === "tv" ? [{ season_number: 1, name: "1", episode_count: 2 }] : undefined,
+    number_of_seasons: title.type === "tv" ? 1 : undefined,
+    number_of_episodes: title.type === "tv" ? 2 : undefined,
+    last_episode_to_air: title.type === "tv" ? { season_number: 1, episode_number: 2 } : undefined,
     credits: { cast: [{ name: "Performer", character: "Role", profile_path: null }], crew: [] },
     similar: page([]),
-    videos: { results: [] },
   };
 }
 
@@ -55,7 +57,7 @@ function respond(path, query) {
   if (first === "search") {
     const q = query.get("query").toLowerCase();
     const found = list(TITLES.filter((title) => title.name[language].toLowerCase().includes(q)));
-    return { ...found, results: [PERSON, ...found.results] };
+    return { ...found, results: [PERSON, ...found.results], total_results: found.total_results + 1 };
   }
   if (/^[a-z_]+$/.test(second ?? "")) return list(ofType(first));
   const title = TITLES.find((candidate) => candidate.type === first && candidate.id === Number(second));
@@ -72,6 +74,7 @@ function respond(path, query) {
       overview: "",
       still_path: null,
       runtime: 45,
+      air_date: title.date,
     })),
   };
 }

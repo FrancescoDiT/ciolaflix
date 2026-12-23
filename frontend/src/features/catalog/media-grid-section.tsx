@@ -1,4 +1,3 @@
-import { FilmIcon } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { EmptyState } from "@/components/feedback/empty-state";
@@ -8,9 +7,12 @@ import { MediaGrid } from "@/components/media/media-grid";
 import { Pagination } from "@/components/media/pagination";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
-import { ApiError } from "@/lib/api/errors";
+import { orNull } from "@/lib/api/errors";
 import type { MediaPage } from "@/lib/api/types";
 import { MAX_PAGE } from "@/lib/params";
+
+/** On the widest screens. They are on the page as soon as it opens. */
+const FIRST_ROW = 6;
 
 type MediaGridSectionProps = {
   load: () => Promise<MediaPage>;
@@ -18,25 +20,24 @@ type MediaGridSectionProps = {
   /** Shown when there are no results at all, not even on the first page. */
   empty?: ReactNode;
   summary?: (totalItems: number) => string;
+  /** In place of the ordinary one, when the titles do not load. */
+  errorTitle?: string;
 };
 
-export async function MediaGridSection({ load, hrefFor, empty, summary }: MediaGridSectionProps) {
-  const result = await load().catch((error: unknown) => {
-    if (error instanceof ApiError) return null;
-    throw error;
-  });
-  if (!result) return <ServerErrorState />;
+export async function MediaGridSection({ load, hrefFor, empty, summary, errorTitle }: MediaGridSectionProps) {
+  const result = await orNull(load());
+  if (!result) return <ServerErrorState isMain title={errorTitle} />;
 
   if (result.items.length === 0) {
     if (result.page === 1 && empty) return empty;
     const t = await getTranslations("catalog");
     return (
       <EmptyState
-        icon={FilmIcon}
+        figure="play"
         title={t("emptyTitle")}
         text={t("emptyText")}
         action={
-          <Button asChild variant="outline">
+          <Button asChild>
             <Link href={hrefFor(1)}>{t("firstPage")}</Link>
           </Button>
         }
@@ -48,8 +49,8 @@ export async function MediaGridSection({ load, hrefFor, empty, summary }: MediaG
     <>
       {summary ? <p className="mb-6 text-muted-foreground">{summary(result.totalItems)}</p> : null}
       <MediaGrid>
-        {result.items.map((media) => (
-          <MediaCard key={`${media.mediaType}-${media.tmdbId}`} media={media} />
+        {result.items.map((media, index) => (
+          <MediaCard key={`${media.mediaType}-${media.tmdbId}`} media={media} isEager={index < FIRST_ROW} />
         ))}
       </MediaGrid>
       <Pagination page={result.page} totalPages={Math.min(result.totalPages, MAX_PAGE)} hrefFor={hrefFor} />

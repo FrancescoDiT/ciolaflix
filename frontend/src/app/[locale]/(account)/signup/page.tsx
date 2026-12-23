@@ -13,6 +13,7 @@ export default async function SignupPage() {
   const [t, tNav] = await Promise.all([getTranslations("auth"), getTranslations("nav")]);
   return (
     <AuthShell
+      page="signup"
       title={t("signupTitle")}
       intro={t("signupIntro")}
       footer={

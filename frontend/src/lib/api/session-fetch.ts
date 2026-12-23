@@ -66,9 +66,14 @@ let pendingRefresh: Promise<Response> | null = null;
 
 async function requestRefresh(): Promise<Response> {
   const response = await sendWithCsrfRetry(
-    new Request(apiUrl("/auth/refresh"), { method: "POST", credentials: "same-origin" }),
+    // `keepalive`: if the page closes before the answer, the browser would keep the used token and the next visit would be refused.
+    new Request(apiUrl("/auth/refresh"), { method: "POST", credentials: "same-origin", keepalive: true }),
   );
-  if (response.status === 401) sessionLostListeners.forEach((listener) => listener());
+  if (response.status === 401) {
+    sessionLostListeners.forEach((listener) => listener());
+    // Nobody needs this body, but until it is read the browser counts the request as unfinished: for a guest, on every page.
+    await response.text().catch(() => undefined);
+  }
   return response;
 }
 

@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
@@ -47,7 +48,9 @@ class TmdbClient {
 
     private <T> Optional<T> fetch(String path, Map<String, String> query, Class<T> type) {
         try {
-            permits.acquire();
+            if (!permits.tryAcquire(10, TimeUnit.SECONDS)) {
+                throw unavailable(null);
+            }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw unavailable(e);

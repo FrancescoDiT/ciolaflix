@@ -10,8 +10,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import jakarta.servlet.http.Cookie;
-import java.nio.charset.StandardCharsets;
-import java.util.Base64;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -32,13 +30,13 @@ class AdminTest extends IntegrationTest {
     }
 
     @Test
-    void tamperedRoleIsRejected() throws Exception {
-        ApiClient client = new ApiClient(mvc).signedUp("user@example.com");
-        String[] parts = client.cookie(CurrentUser.ACCESS_COOKIE).getValue().split("\\.");
-        String claims = new String(Base64.getUrlDecoder().decode(parts[1]), StandardCharsets.UTF_8);
-        parts[1] = Base64.getUrlEncoder().withoutPadding().encodeToString(
-                claims.replace("\"role\":\"user\"", "\"role\":\"admin\"").getBytes(StandardCharsets.UTF_8));
-        client.withCookie(new Cookie(CurrentUser.ACCESS_COOKIE, String.join(".", parts)));
+    void tamperedTokenIsRejected() throws Exception {
+        ApiClient client = admin();
+        String token = client.cookie(CurrentUser.ACCESS_COOKIE).getValue();
+        String other = new ApiClient(mvc).signedUp("bob@example.com").cookie(CurrentUser.ACCESS_COOKIE).getValue();
+        // The claims are valid: only the signature is not theirs
+        client.withCookie(new Cookie(CurrentUser.ACCESS_COOKIE,
+                token.substring(0, token.lastIndexOf('.')) + other.substring(other.lastIndexOf('.'))));
         client.get("/admin/users").andExpect(status().isUnauthorized());
     }
 
@@ -54,12 +52,12 @@ class AdminTest extends IntegrationTest {
     }
 
     @Test
-    void roleChangesApplyAtTheNextRefresh() throws Exception {
+    void roleChangesApplyImmediately() throws Exception {
         ApiClient client = admin();
-        client.get("/me").andExpect(jsonPath("$.role").value("admin"));
+        client.get("/admin/users").andExpect(status().isOk());
         jdbc.update("update users set role = 'USER'");
-        client.post("/auth/refresh", null).andExpect(status().isNoContent());
         client.get("/admin/users").andExpect(status().isForbidden());
+        client.get("/me").andExpect(jsonPath("$.role").value("user"));
     }
 
     @Test
@@ -88,8 +86,10 @@ class AdminTest extends IntegrationTest {
         ApiClient admin = admin();
         for (int i = 0; i < 20; i++) {
             jdbc.update("""
-                    insert into users (email, password_hash, first_name, last_name, preferred_locale, created_at, updated_at)
-                    values (?, 'x', 'N', 'C', 'IT', now(6), now(6))""", "u" + i + "@example.com");
+                    insert into users (id, email, password_hash, first_name, last_name, preferred_locale, role,
+                        created_at, updated_at)
+                    values (uuid_v7(), ?, 'x', 'N', 'C', 'IT', 'USER', utc_timestamp(6) + interval 1 second,
+                        utc_timestamp(6))""", "u" + i + "@example.com");
         }
         admin.get("/admin/users").andExpect(jsonPath("$.items", hasSize(20)))
                 .andExpect(jsonPath("$.totalPages").value(2));
@@ -99,7 +99,6 @@ class AdminTest extends IntegrationTest {
     private ApiClient admin() throws Exception {
         ApiClient client = new ApiClient(mvc).signedUp("admin@example.com");
         jdbc.update("update users set role = 'ADMIN'");
-        client.post("/auth/refresh", null).andExpect(status().isNoContent());
         return client;
     }
 }

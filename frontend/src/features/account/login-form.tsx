@@ -1,10 +1,11 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { CheckIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
-import { Button } from "@/components/ui/button";
 import { useLogin } from "@/features/session/use-session";
+import { ActionButton } from "./action-button";
 import { FormAlert, FormField } from "./form-field";
 import { loginSchema, type LoginValues } from "./schemas";
 import { useServerErrors } from "./use-server-errors";
@@ -32,13 +33,20 @@ export function LoginForm() {
         error={errors.password?.message}
         {...form.register("password")}
       />
-      <label className="flex min-h-10 cursor-pointer items-center gap-3 text-sm">
-        <input type="checkbox" className="size-5 accent-purple-500" {...form.register("rememberMe")} />
+      <label className="flex min-h-11 w-fit cursor-pointer items-center gap-3">
+        <span className="relative grid shrink-0 place-items-center">
+          <input
+            type="checkbox"
+            className="peer size-6 cursor-pointer appearance-none rounded-[6px] border-2 border-input checked:border-foreground checked:bg-foreground"
+            {...form.register("rememberMe")}
+          />
+          <CheckIcon aria-hidden="true" strokeWidth={3} className="pointer-events-none absolute hidden size-4.5 text-background peer-checked:block" />
+        </span>
         {t("rememberMe")}
       </label>
-      <Button type="submit" variant="brand" size="lg" className="w-full" disabled={login.isPending}>
+      <ActionButton type="submit" className="w-full" isOff={login.isPending}>
         {t("loginSubmit")}
-      </Button>
+      </ActionButton>
     </form>
   );
 }

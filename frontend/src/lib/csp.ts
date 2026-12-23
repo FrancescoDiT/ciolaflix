@@ -1,11 +1,22 @@
-type CspOptions = { nonce: string; mediaOrigins?: string; development?: boolean };
+type CspOptions = {
+  nonce: string;
+  mediaOrigins?: string;
+  development?: boolean;
+  /** Only the player pages can be put in a frame, and only by this site. */
+  canBeFramed?: boolean;
+};
 
-/** Accepts only full origins, so a wrong value cannot add other directives. */
+/** Accepts only full origins, with or without the final slash, so a wrong value cannot add other directives. */
 function parseOrigins(value = ""): string[] {
-  return value.split(/\s+/).filter((origin) => /^https?:\/\/[a-z0-9.-]+(:\d+)?$/i.test(origin));
+  return value.split(/\s+/).flatMap((entry) => /^(https?:\/\/[a-z0-9.-]+(?::\d+)?)\/?$/i.exec(entry)?.[1] ?? []);
 }
 
-export function contentSecurityPolicy({ nonce, mediaOrigins, development = false }: CspOptions): string {
+export function contentSecurityPolicy({
+  nonce,
+  mediaOrigins,
+  development = false,
+  canBeFramed = false,
+}: CspOptions): string {
   const media = parseOrigins(mediaOrigins);
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],
@@ -17,11 +28,12 @@ export function contentSecurityPolicy({ nonce, mediaOrigins, development = false
     "connect-src": ["'self'", ...media, ...(development ? ["ws:"] : [])],
     "media-src": ["'self'", "blob:", ...media],
     "worker-src": ["'self'", "blob:"],
-    "frame-src": ["https://www.youtube-nocookie.com"],
+    // The player pages of this site
+    "frame-src": ["'self'"],
     "object-src": ["'none'"],
     "base-uri": ["'self'"],
     "form-action": ["'self'"],
-    "frame-ancestors": ["'none'"],
+    "frame-ancestors": [canBeFramed ? "'self'" : "'none'"],
   };
   return Object.entries(directives)
     .map(([name, values]) => `${name} ${values.join(" ")}`)

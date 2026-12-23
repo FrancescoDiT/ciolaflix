@@ -2,7 +2,7 @@ import { cn } from "cn";
 
 export function Logo({ className }: { className?: string }) {
   return (
-    <span className={cn("text-brand font-display text-3xl leading-none font-black tracking-tight", className)}>
+    <span className={cn("font-display text-[1.35rem] leading-none font-black font-stretch-[140%]", className)}>
       Ciolaflix
     </span>
   );

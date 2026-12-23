@@ -1,54 +1,32 @@
 package xyz.fdt.ciolaflix.library;
 
 import java.time.Instant;
-import java.util.Optional;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
+import java.util.Collection;
+import java.util.List;
+import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
-import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.jpa.repository.Query;
-import org.springframework.transaction.annotation.Transactional;
-import xyz.fdt.ciolaflix.api.model.MediaType;
 
 interface WatchProgressRepository extends JpaRepository<WatchProgress, WatchProgress.Key> {
 
-    record Watched(Media media, WatchProgress progress) {
-    }
-
-    /** Past 95% the title counts as finished. */
     @Query("""
-            select new xyz.fdt.ciolaflix.library.WatchProgressRepository$Watched(m, p)
-            from WatchProgress p join Media m on m.id = p.mediaId
-            where p.userId = :userId and p.positionSeconds <= p.durationSeconds * 0.95
-            order by p.updatedAt desc, m.id desc
+            select new xyz.fdt.ciolaflix.library.Position(p.title.id, p.seasonNumber, p.episodeNumber,
+                p.positionSeconds, p.durationSeconds, p.updatedAt)
+            from WatchProgress p where p.user.id = :userId and p.title.id in :titles
+            order by p.seasonNumber, p.episodeNumber
             """)
-    Page<Watched> findUnfinished(Long userId, Pageable page);
+    List<Position> find(UUID userId, Collection<Title.Id> titles);
 
-    @Query("""
-            select p from WatchProgress p join Media m on m.id = p.mediaId
-            where p.userId = :userId and m.mediaType = :mediaType and m.tmdbId = :tmdbId
-            """)
-    Optional<WatchProgress> findByTitle(Long userId, MediaType mediaType, Long tmdbId);
-
-    @Transactional
-    @Modifying
-    @NativeQuery("""
-            insert into watch_progress
-                (user_id, media_id, position_seconds, duration_seconds, season_number, episode_number, updated_at)
-            values (:userId, :mediaId, :position, :duration, :season, :episode, :updatedAt)
-            on duplicate key update position_seconds = values(position_seconds),
-                duration_seconds = values(duration_seconds), season_number = values(season_number),
-                episode_number = values(episode_number), updated_at = values(updated_at)
-            """)
-    void upsert(long userId, long mediaId, int position, int duration, Integer season, Integer episode,
-            Instant updatedAt);
-
-    @Transactional
+    /** Last write wins. */
     @Modifying
     @Query("""
-            delete from WatchProgress p where p.userId = :userId
-            and p.mediaId in (select m.id from Media m where m.mediaType = :mediaType and m.tmdbId = :tmdbId)
+            insert into WatchProgress
+                (user.id, title.id, seasonNumber, episodeNumber, positionSeconds, durationSeconds, updatedAt)
+            values (:userId, :title, :season, :episode, :seconds, :duration, :updatedAt)
+            on conflict (user.id, title.id, seasonNumber, episodeNumber) do update
+            set positionSeconds = excluded.positionSeconds, durationSeconds = excluded.durationSeconds,
+                updatedAt = excluded.updatedAt
             """)
-    void remove(Long userId, MediaType mediaType, Long tmdbId);
+    void save(UUID userId, Title.Id title, int season, int episode, int seconds, int duration, Instant updatedAt);
 }

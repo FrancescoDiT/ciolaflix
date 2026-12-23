@@ -3,7 +3,6 @@ package xyz.fdt.ciolaflix.library;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
-import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -70,7 +69,7 @@ class LibraryTest extends IntegrationTest {
 
         assertThat(statuses).containsOnly(204);
         assertThat(jdbc.queryForObject("select count(*) from library_entries", Integer.class)).isEqualTo(1);
-        assertThat(jdbc.queryForObject("select count(*) from media", Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from titles", Integer.class)).isEqualTo(1);
     }
 
     @Test
@@ -83,16 +82,15 @@ class LibraryTest extends IntegrationTest {
         ada.put("/me/favorites/movie/7", null).andExpect(status().isBadGateway());
         ada.put("/me/watchlist/movie/550", null).andExpect(status().isNoContent());
         ada.get("/me/favorites?locale=en").andExpect(status().isBadGateway());
-        assertThat(jdbc.queryForObject("select count(*) from media", Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from titles", Integer.class)).isEqualTo(1);
     }
 
     @Test
     void listsOmitTitlesTmdbNoLongerKnows() throws Exception {
         ada.put("/me/favorites/movie/550", null);
-        jdbc.update("insert into media (media_type, tmdb_id) values ('MOVIE', 9)");
+        jdbc.update("insert into titles (media_type, tmdb_id) values ('MOVIE', 9)");
         jdbc.update("""
-                insert into library_entries select user_id, list_type, (select id from media where tmdb_id = 9), now(6)
-                from library_entries""");
+                insert into library_entries select user_id, list_type, media_type, 9, added_at from library_entries""");
         ada.get("/me/favorites").andExpect(jsonPath("$.items", hasSize(1)))
                 .andExpect(jsonPath("$.totalItems").value(2));
     }
@@ -110,9 +108,10 @@ class LibraryTest extends IntegrationTest {
                 .andExpect(jsonPath("$.totalPages").value(2));
         ada.get("/me/favorites?page=3").andExpect(status().isOk()).andExpect(jsonPath("$.items", hasSize(0)));
 
-        assertThat(queries("/me/favorites")).isEqualTo(2);
+        // One of them reads the session
+        assertThat(queries("/me/favorites")).isEqualTo(3);
         assertThat(queries("/me/progress")).isEqualTo(2);
-        assertThat(queries("/me/library/status")).isEqualTo(1);
+        assertThat(queries("/me/library/status")).isEqualTo(2);
     }
 
     @Test
@@ -120,49 +119,24 @@ class LibraryTest extends IntegrationTest {
         ApiClient bob = new ApiClient(mvc).signedUp("bob@example.com");
         ada.put("/me/favorites/movie/550", null);
         ada.put("/me/progress/movie/550", "{\"positionSeconds\":10,\"durationSeconds\":100}");
+        TmdbStub.season(550, 1, 1, "2020-01-01");
+        ada.put("/me/progress/tv/550", """
+                {"positionSeconds":1,"durationSeconds":9,"seasonNumber":1,"episodeNumber":1}""")
+                .andExpect(status().isNoContent());
 
         bob.get("/me/favorites").andExpect(jsonPath("$.items", hasSize(0)));
         bob.get("/me/library/status").andExpect(jsonPath("$.favorites", hasSize(0)));
         bob.get("/me/progress").andExpect(jsonPath("$.items", hasSize(0)));
         bob.get("/me/progress/movie/550").andExpect(status().isNotFound());
+        bob.get("/me/progress/tv/550/episodes").andExpect(jsonPath("$", hasSize(0)));
         bob.delete("/me/favorites/movie/550").andExpect(status().isNoContent());
         bob.delete("/me/progress/movie/550").andExpect(status().isNoContent());
 
         ada.get("/me/favorites").andExpect(jsonPath("$.items", hasSize(1)));
         ada.get("/me/progress/movie/550").andExpect(status().isOk());
+        ada.get("/me/progress").andExpect(jsonPath("$.items", hasSize(2)));
+        ada.get("/me/progress/tv/550/episodes").andExpect(jsonPath("$", hasSize(1)));
         new ApiClient(mvc).get("/me/favorites").andExpect(status().isUnauthorized());
-    }
-
-    @Test
-    void progressKeepsTheLastWriteAndDistinguishesMoviesFromShows() throws Exception {
-        ada.put("/me/progress/movie/550", "{\"positionSeconds\":10,\"durationSeconds\":100}")
-                .andExpect(status().isNoContent());
-        ada.put("/me/progress/tv/550", """
-                {"positionSeconds":5,"durationSeconds":50,"seasonNumber":1,"episodeNumber":1}""")
-                .andExpect(status().isNoContent());
-        ada.put("/me/progress/tv/550", """
-                {"positionSeconds":7,"durationSeconds":60,"seasonNumber":0,"episodeNumber":2}""")
-                .andExpect(status().isNoContent());
-
-        ada.get("/me/progress/tv/550").andExpect(jsonPath("$.positionSeconds").value(7))
-                .andExpect(jsonPath("$.durationSeconds").value(60))
-                .andExpect(jsonPath("$.seasonNumber").value(0))
-                .andExpect(jsonPath("$.episodeNumber").value(2));
-        ada.get("/me/progress/movie/550").andExpect(jsonPath("$.seasonNumber").value(nullValue()));
-        ada.get("/me/progress").andExpect(jsonPath("$.items[*].media.title", contains("Show", "Movie")));
-
-        ada.delete("/me/progress/tv/550").andExpect(status().isNoContent());
-        ada.get("/me/progress").andExpect(jsonPath("$.items[*].media.title", contains("Movie")));
-    }
-
-    @Test
-    void finishedTitlesLeaveTheListAndThePositionIsCapped() throws Exception {
-        ada.put("/me/progress/movie/550", "{\"positionSeconds\":95,\"durationSeconds\":100}");
-        ada.get("/me/progress").andExpect(jsonPath("$.items", hasSize(1)));
-        ada.put("/me/progress/movie/550", "{\"positionSeconds\":2147483647,\"durationSeconds\":100}")
-                .andExpect(status().isNoContent());
-        ada.get("/me/progress").andExpect(jsonPath("$.items", hasSize(0)));
-        ada.get("/me/progress/movie/550").andExpect(jsonPath("$.positionSeconds").value(100));
     }
 
     @ParameterizedTest
@@ -171,7 +145,8 @@ class LibraryTest extends IntegrationTest {
         "tv    | {\"positionSeconds\":1,\"durationSeconds\":9}                                        | INVALID_EPISODE",
         "tv    | {\"positionSeconds\":1,\"durationSeconds\":9,\"seasonNumber\":1}                     | INVALID_EPISODE",
         "movie | {\"positionSeconds\":-1,\"durationSeconds\":9}                                       | VALIDATION_FAILED",
-        "movie | {\"positionSeconds\":1,\"durationSeconds\":0}                                        | VALIDATION_FAILED"
+        "movie | {\"positionSeconds\":1,\"durationSeconds\":0}                                        | VALIDATION_FAILED",
+        "movie | {\"positionSeconds\":1,\"durationSeconds\":86401}                                    | VALIDATION_FAILED"
     })
     void invalidProgress(String type, String body, String code) throws Exception {
         ada.put("/me/progress/" + type + "/550", body).andExpect(status().isBadRequest())

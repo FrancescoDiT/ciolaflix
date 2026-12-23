@@ -7,11 +7,11 @@ import { DEMO_EMAIL, DEMO_PASSWORD } from "@/mocks/accounts";
 import { problem } from "@/mocks/handlers";
 import { mockApi } from "@/test/api";
 import { goTo, navigation } from "@/test/navigation";
+import { goOffline } from "@/test/offline";
 import { renderApp } from "@/test/render";
 import { GuestOnly } from "./guest-only";
 import { LoginForm } from "./login-form";
-import { loginSchema, profileSchema, signupSchema } from "./schemas";
-import { SettingsView } from "./settings-view";
+import { changePasswordSchema, deleteAccountSchema, loginSchema, profileSchema, signupSchema } from "./schemas";
 import { SignupForm } from "./signup-form";
 
 type User = ReturnType<typeof renderApp>["user"];
@@ -60,6 +60,34 @@ describe("login", () => {
     const { user } = login();
     await submitLogin(user, "limit@example.com", "anything");
     expect(await screen.findByRole("alert")).toHaveTextContent("Riprova fra 30 secondi.");
+  });
+
+  it.each([
+    ["it", 1, "Riprova fra 1 secondo."],
+    ["it", 90, "Riprova fra 90 secondi."],
+    ["it", 91, "Riprova fra 2 minuti."],
+    ["it", 892, "Riprova fra 15 minuti."],
+    ["en", 892, "Try again in 15 minutes."],
+  ] as const)("(%s) a wait of %i seconds reads: %s", async (locale, seconds, text) => {
+    const server = mockApi();
+    server.override(http.post("*/api/v1/auth/login", () => problem("RATE_LIMITED", undefined, { "Retry-After": String(seconds) })));
+    const { user } = renderApp(<LoginForm />, { locale });
+    await user.type(screen.getByLabelText("Email"), "limit@example.com");
+    await user.type(screen.getByLabelText("Password"), "anything{Enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent(text);
+  });
+
+  it("does not try the session check again and again when the server is not there", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const server = mockApi();
+    const { user } = login();
+    // All the attempts of the page have failed by the time the form is sent.
+    vi.stubGlobal("fetch", () => Promise.reject(new TypeError("Failed to fetch")));
+    await vi.advanceTimersByTimeAsync(10_000);
+    vi.useRealTimers();
+    await submitLogin(user, DEMO_EMAIL, DEMO_PASSWORD);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Connessione non riuscita.");
+    expect(server.sentTo("POST", "/auth/login")).toEqual([]);
   });
 
   it("returns to the requested page and leaves no personal data in the browser", async () => {
@@ -138,32 +166,62 @@ describe("sign-up", () => {
   });
 });
 
-it("settings send only what has changed", async () => {
-  const server = mockApi({ signedIn: true });
-  goTo("/it/settings");
-  const { user } = renderApp(<SettingsView />);
-  const name = await screen.findByLabelText("Nome");
-  await user.clear(name);
-  await user.type(name, "Ada");
-  await user.click(screen.getByRole("button", { name: "Salva le modifiche" }));
-  expect(await screen.findByText("Modifiche salvate.")).toBeInTheDocument();
-  expect(JSON.parse(server.sentTo("PATCH", "/me")[0]?.body ?? "")).toEqual({ firstName: "Ada" });
+it.each([
+  ["login", <LoginForm key="login" />, submitLogin, "Accedi"],
+  ["sign-up", <SignupForm key="signup" />, submitSignup, "Crea account"],
+] as const)("offline the %s says so, where it can be seen, and can be sent again", async (_name, form, submit, button) => {
+  const server = mockApi();
+  const { user } = renderApp(form);
+  const showOnScreen = vi.spyOn(Element.prototype, "scrollIntoView");
+  const goOnline = goOffline();
+  await submit(user, "ada@example.com", "long-password");
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent("Connessione non riuscita. Controlla la rete e riprova.");
+  expect(showOnScreen.mock.contexts).toContain(alert);
+  expect(screen.getByRole("button", { name: button })).toHaveAttribute("aria-disabled", "false");
+
+  goOnline();
+  // The password is wrong for the login, and right for a new account: in both cases the server has answered.
+  await user.click(screen.getByRole("button", { name: button }));
+  await waitFor(() => expect(screen.queryByText(/^Connessione/)).toBeNull());
+  await waitFor(() => expect(server.sent.filter(({ path }) => /^.auth.(login|signup)$/.test(path))).toHaveLength(1));
 });
 
-it("a guest who opens the settings goes to the login page and then returns", async () => {
+it("the password can be shown and hidden", async () => {
   mockApi();
-  goTo("/it/settings");
-  renderApp(<SettingsView />);
-  await waitFor(() => expect(navigation.router.replace).toHaveBeenCalled());
-  expect(navigation.router.replace.mock.calls[0]?.[0]).toBe("/it/login?next=%2Fsettings");
+  const { user } = login();
+  const field = screen.getByLabelText("Password");
+  const toggle = screen.getByRole("button", { name: "Mostra password" });
+  await user.type(field, "secret");
+  expect(field).toHaveAttribute("type", "password");
+  expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await user.click(toggle);
+  expect(field).toHaveAttribute("type", "text");
+  expect(field).toHaveValue("secret");
+  expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await user.click(toggle);
+  expect(field).toHaveAttribute("type", "password");
 });
 
 describe("consistency with the contract", () => {
-  type Property = { minLength?: number; maxLength?: number };
-  type Contract = { components: { schemas: Record<string, { required?: string[]; properties: Record<string, Property> }> } };
+  type Property = { $ref?: string; minLength?: number; maxLength?: number };
+  type Contract = {
+    components: { schemas: Record<string, Property & { required?: string[]; properties?: Record<string, Property> }> };
+  };
   const contract = parse(readFileSync("../contracts/openapi.yaml", "utf8")) as Contract;
+  /** A property can point to a shared schema. */
+  const resolve = (property: Property = {}) =>
+    (property.$ref ? contract.components.schemas[property.$ref.split("/").at(-1) ?? ""] : property) ?? {};
   const translate = vi.fn((key: string) => key) as unknown as Parameters<typeof loginSchema>[0];
-  const valid = { email: "ada@example.com", password: "long-password", firstName: "Ada", lastName: "Example", rememberMe: false };
+  const valid = {
+    email: "ada@example.com",
+    password: "long-password",
+    currentPassword: "long-password",
+    newPassword: "long-password",
+    firstName: "Ada",
+    lastName: "Example",
+    rememberMe: false,
+  };
   const emailOf = (length: number) => {
     const domain = `${"d".repeat(60)}.${"e".repeat(60)}.${"f".repeat(60)}.com`;
     return `${"a".repeat(length - domain.length - 1)}@${domain}`;
@@ -173,10 +231,12 @@ describe("consistency with the contract", () => {
     ["SignupRequest", signupSchema(translate), ["email", "password", "firstName", "lastName"]],
     ["LoginRequest", loginSchema(translate), ["email", "password"]],
     ["UpdateProfileRequest", profileSchema(translate), ["firstName", "lastName"]],
+    ["ChangePasswordRequest", changePasswordSchema(translate), ["currentPassword", "newPassword"]],
+    ["DeleteAccountRequest", deleteAccountSchema(translate), ["password"]],
   ] as const)("%s has the same limits", (name, schema, fields) => {
     const accepts = (field: string, value: string) => schema.safeParse({ ...valid, [field]: value }).success;
     for (const field of fields) {
-      const { minLength = 1, maxLength = 0 } = contract.components.schemas[name]?.properties[field] ?? {};
+      const { minLength = 1, maxLength = 0 } = resolve(contract.components.schemas[name]?.properties?.[field]);
       const text = (length: number) => (field === "email" ? emailOf(length) : "a".repeat(length));
       expect(accepts(field, text(maxLength)), `${field}: ${maxLength}`).toBe(true);
       expect(accepts(field, text(maxLength + 1)), `${field}: ${maxLength + 1}`).toBe(false);
@@ -185,7 +245,15 @@ describe("consistency with the contract", () => {
     }
   });
 
+  it("an address without a dotted domain can log in, as for an administrator, but not sign up", () => {
+    const values = { ...valid, email: "admin@localhost" };
+    expect(loginSchema(translate).safeParse(values).success).toBe(true);
+    expect(signupSchema(translate).safeParse(values).success).toBe(false);
+    expect(loginSchema(translate).safeParse({ ...valid, email: "admin" }).success).toBe(false);
+  });
+
   it("the password limit is in bytes, not characters", () => {
     expect(signupSchema(translate).safeParse({ ...valid, password: "è".repeat(37) }).success).toBe(false);
+    expect(changePasswordSchema(translate).safeParse({ ...valid, newPassword: "è".repeat(37) }).success).toBe(false);
   });
 });

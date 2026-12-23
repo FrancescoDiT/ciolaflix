@@ -56,12 +56,20 @@ class ContractTest extends IntegrationTest {
         calls.put("saveProgress", c -> c.put("/me/progress/tv/1", """
                 {"positionSeconds":1,"durationSeconds":9,"seasonNumber":1,"episodeNumber":1}"""));
         calls.put("getProgress", c -> c.get("/me/progress/tv/1"));
+        calls.put("getEpisodesProgress", c -> c.get("/me/progress/tv/1/episodes"));
         calls.put("getProgressList", c -> c.get("/me/progress"));
         calls.put("removeFavorite", c -> c.delete("/me/favorites/movie/1"));
         calls.put("removeFromWatchlist", c -> c.delete("/me/watchlist/tv/1"));
         calls.put("deleteProgress", c -> c.delete("/me/progress/tv/1"));
         calls.put("getPlayback", c -> c.get("/playback/movie/1"));
-        calls.put("logout", c -> c.post("/auth/logout", null));
+        calls.put("changePassword", c -> c.put("/me/password", """
+                {"currentPassword":"correct horse","newPassword":"battery staple"}"""));
+        calls.put("closeOtherSessions", c -> c.delete("/me/sessions/others"));
+        calls.put("logout", c -> new ApiClient(mvc).signedUp("bob@example.com").post("/auth/logout", null));
+        calls.put("deleteAccount", c -> {
+            jdbc.update("update users set role = 'USER'");
+            return c.post("/me/deletion", "{\"password\":\"battery staple\"}");
+        });
         return calls;
     }
 

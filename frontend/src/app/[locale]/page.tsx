@@ -1,32 +1,36 @@
 import { getLocale, getTranslations } from "next-intl/server";
+import { cookies } from "next/headers";
 import { Suspense } from "react";
 import { HeroSkeleton, RowSkeleton } from "@/components/media/skeletons";
-import { AuroraVeil } from "@/features/catalog/aurora-veil";
+import { getOtherTrending } from "@/features/catalog/featured";
 import { FeaturedHero } from "@/features/catalog/featured-hero";
+import { GenreIndex } from "@/features/catalog/genre-index";
 import { MediaRowSection } from "@/features/catalog/media-row-section";
 import { ContinueWatchingRow } from "@/features/library/continue-watching-row";
-import { getTrending } from "@/lib/api/server";
+import { PROGRESS_HINT } from "@/features/library/progress-hint";
 
 export default async function HomePage() {
-  const [t, locale] = await Promise.all([getTranslations("home"), getLocale()]);
+  const [t, locale, cookieStore] = await Promise.all([getTranslations("home"), getLocale(), cookies()]);
   return (
-    <div className="relative isolate">
+    <>
       <Suspense fallback={<HeroSkeleton />}>
         <FeaturedHero />
       </Suspense>
-      <div className="relative space-y-12 pt-4">
-        <AuroraVeil className="h-[56rem] rotate-180 opacity-25 dark:opacity-45" />
-        <ContinueWatchingRow />
+      <div className="space-y-12 pt-12">
+        <ContinueWatchingRow isExpected={cookieStore.has(PROGRESS_HINT)} />
         <Suspense fallback={<RowSkeleton />}>
-          <MediaRowSection title={t("trendingAll")} load={() => getTrending(locale)} />
+          <MediaRowSection title={t("trendingAll")} load={() => getOtherTrending(locale)} />
         </Suspense>
         <Suspense fallback={<RowSkeleton />}>
-          <MediaRowSection title={t("trendingMovies")} seeAllHref="/movies" load={() => getTrending(locale, "movie")} />
+          <MediaRowSection title={t("trendingMovies")} seeAllHref="/movies" load={() => getOtherTrending(locale, "movie")} />
         </Suspense>
         <Suspense fallback={<RowSkeleton />}>
-          <MediaRowSection title={t("trendingTv")} seeAllHref="/tv" load={() => getTrending(locale, "tv")} />
+          <MediaRowSection title={t("trendingTv")} seeAllHref="/tv" load={() => getOtherTrending(locale, "tv")} />
+        </Suspense>
+        <Suspense>
+          <GenreIndex />
         </Suspense>
       </div>
-    </div>
+    </>
   );
 }

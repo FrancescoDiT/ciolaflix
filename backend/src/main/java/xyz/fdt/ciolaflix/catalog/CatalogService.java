@@ -1,7 +1,10 @@
 package xyz.fdt.ciolaflix.catalog;
 
 import java.time.Duration;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -10,6 +13,8 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.function.Function;
+import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 import xyz.fdt.ciolaflix.api.model.CollectionName;
 import xyz.fdt.ciolaflix.api.model.Genre;
@@ -29,6 +34,8 @@ public class CatalogService {
     private static final Duration LISTS = Duration.ofMinutes(30);
     private static final Duration DETAILS = Duration.ofHours(6);
     private static final Duration GENRES = Duration.ofHours(24);
+    /** With fewer, a genre is full of titles nobody knows and nobody has checked. */
+    private static final String MIN_VOTES = "50";
 
     private final TmdbClient tmdb;
 
@@ -46,12 +53,15 @@ public class CatalogService {
             case TOP_RATED -> "top_rated";
             case LATEST -> type == MediaType.MOVIE ? "now_playing" : "on_the_air";
         };
-        return list("/" + type.getValue() + "/" + name, Map.of(), type, page, locale);
+        // What is in the cinemas depends on the country. The other lists are the same everywhere
+        Map<String, String> params = name.equals("now_playing") ? Map.of("region", locale == Locale.EN ? "US" : "IT")
+                : Map.of();
+        return list("/" + type.getValue() + "/" + name, params, type, page, locale);
     }
 
     MediaPage discover(MediaType type, int genreId, int page, Locale locale) {
-        return list("/discover/" + type.getValue(), Map.of("with_genres", Integer.toString(genreId)), type, page,
-                locale);
+        return list("/discover/" + type.getValue(),
+                Map.of("with_genres", Integer.toString(genreId), "vote_count.gte", MIN_VOTES), type, page, locale);
     }
 
     MediaPage search(String query, int page, Locale locale) {
@@ -77,36 +87,33 @@ public class CatalogService {
     }
 
     SeasonDetail season(long id, int seasonNumber, Locale locale) {
-        return tmdb.get("/tv/" + id + "/season/" + seasonNumber, locale, Map.of(), Tmdb.Season.class, DETAILS)
-                .map(TmdbMapper::season).orElseThrow(() -> ApiException.notFound("Unknown season"));
+        return tmdbSeason(id, seasonNumber, locale).map(TmdbMapper::season)
+                .orElseThrow(() -> ApiException.notFound("Unknown season"));
     }
 
     public boolean exists(MediaType type, long id) {
         return title(type, id, Locale.IT).isPresent();
     }
 
-    /** Metadata of several titles. Those TMDB no longer knows are missing from the result. */
-    public Map<MediaKey, MediaSummary> summaries(Collection<MediaKey> keys, Locale locale) {
-        Map<MediaKey, Future<Optional<MediaSummary>>> pending = new HashMap<>();
-        Map<MediaKey, MediaSummary> found = new HashMap<>();
-        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            keys.forEach(key -> pending.computeIfAbsent(key, k -> executor.submit(() ->
-                    title(k.getMediaType(), k.getTmdbId(), locale).map(title -> TmdbMapper.summary(title,
-                            k.getMediaType(), overview(title, k.getMediaType(), locale))))));
-        }
-        pending.forEach((key, result) -> join(result).ifPresent(summary -> found.put(key, summary)));
-        return found;
+    /** Each language has its own cache, and only one of them may already know an episode that has just been added. */
+    public boolean hasEpisode(long showId, EpisodeNumber episode) {
+        return Stream.of(Locale.values()).anyMatch(locale -> tmdbSeason(showId, episode.season(), locale).stream()
+                .flatMap(season -> season.episodes().stream())
+                .anyMatch(other -> other.episodeNumber() == episode.episode()));
     }
 
-    /** YouTube key of the official trailer in the requested language, otherwise in English. */
-    public Optional<String> trailerKey(MediaType type, long id, Locale locale) {
-        Tmdb.Title title = title(type, id, locale).orElseThrow(CatalogService::unknownTitle);
-        List<Tmdb.Video> trailers = title.videos() == null ? List.of() : title.videos().results().stream()
-                .filter(video -> Boolean.TRUE.equals(video.official()) && "Trailer".equals(video.type()) && "YouTube".equals(video.site()))
-                .toList();
-        return trailers.stream().filter(video -> locale.getValue().equals(video.language())).findFirst()
-                .or(() -> trailers.stream().filter(video -> "en".equals(video.language())).findFirst())
-                .map(Tmdb.Video::key);
+    /**
+     * For each show, the first regular episode after the given one that has already aired. Shows without one are
+     * missing from the result.
+     */
+    public Map<Long, EpisodeNumber> nextAired(Map<Long, EpisodeNumber> after) {
+        return inParallel(after.keySet(), showId -> nextAired(showId, after.get(showId)));
+    }
+
+    /** Metadata of several titles. Those TMDB no longer knows are missing from the result. */
+    public Map<MediaKey, MediaSummary> summaries(Collection<MediaKey> keys, Locale locale) {
+        return inParallel(keys, key -> title(key.getMediaType(), key.getTmdbId(), locale)
+                .map(title -> TmdbMapper.summary(title, key.getMediaType(), overview(title, key.getMediaType(), locale))));
     }
 
     private MediaPage list(String path, Map<String, String> params, MediaType type, int page, Locale locale) {
@@ -116,10 +123,40 @@ public class CatalogService {
                 .orElseThrow(() -> ApiException.notFound("Unknown list"));
     }
 
+    /** Episodes are looked up rather than counted: in some shows the numbers do not start again with each season. */
+    private Optional<EpisodeNumber> nextAired(long showId, EpisodeNumber after) {
+        Tmdb.Title show = title(MediaType.TV, showId, Locale.IT).orElse(null);
+        if (show == null || isLastAired(show, after)) {
+            return Optional.empty();
+        }
+        List<Integer> seasons = show.seasons().stream().map(Tmdb.Season::seasonNumber)
+                .filter(number -> number > 0 && number >= after.season()).sorted().toList();
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        for (int number : seasons) {
+            Optional<EpisodeNumber> next = tmdbSeason(showId, number, Locale.IT).stream()
+                    .flatMap(season -> season.episodes().stream())
+                    .filter(episode -> episode.airedBy(today)).map(Tmdb.Episode::number)
+                    .filter(episode -> episode.compareTo(after) > 0).min(Comparator.naturalOrder());
+            if (next.isPresent()) {
+                return next;
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** Saves reading the seasons of the shows the user is up to date with. */
+    private static boolean isLastAired(Tmdb.Title show, EpisodeNumber episode) {
+        Tmdb.Episode last = show.lastEpisodeToAir();
+        return last != null && last.seasonNumber() > 0 && last.number().compareTo(episode) <= 0;
+    }
+
+    private Optional<Tmdb.Season> tmdbSeason(long showId, int number, Locale locale) {
+        return tmdb.get("/tv/" + showId + "/season/" + number, locale, Map.of(), Tmdb.Season.class, DETAILS);
+    }
+
     private Optional<Tmdb.Title> title(MediaType type, long id, Locale locale) {
-        return tmdb.get("/" + type.getValue() + "/" + id, locale, Map.of(
-                "append_to_response", "credits,similar,videos",
-                "include_video_language", locale == Locale.EN ? "en" : "it,en"), Tmdb.Title.class, DETAILS);
+        return tmdb.get("/" + type.getValue() + "/" + id, locale, Map.of("append_to_response", "credits,similar"),
+                Tmdb.Title.class, DETAILS);
     }
 
     /** If the Italian overview is missing the English one is used; if that cannot be obtained either, it stays empty. */
@@ -132,6 +169,16 @@ public class CatalogService {
         } catch (ApiException e) {
             return "";
         }
+    }
+
+    private static <K, V> Map<K, V> inParallel(Collection<K> keys, Function<K, Optional<V>> load) {
+        Map<K, Future<Optional<V>>> pending = new HashMap<>();
+        Map<K, V> found = new HashMap<>();
+        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            keys.forEach(key -> pending.computeIfAbsent(key, k -> executor.submit(() -> load.apply(k))));
+        }
+        pending.forEach((key, result) -> join(result).ifPresent(value -> found.put(key, value)));
+        return found;
     }
 
     private static <T> T join(Future<T> future) {

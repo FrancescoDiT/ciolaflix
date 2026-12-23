@@ -12,6 +12,8 @@ export default defineConfig({
     ...devices["Desktop Chrome"],
     baseURL: process.env.BASE_URL,
     locale: "it-IT",
+    // The simulated platform for the videos signs its own certificate.
+    ignoreHTTPSErrors: true,
     trace: "retain-on-failure",
   },
 });

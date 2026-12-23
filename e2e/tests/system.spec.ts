@@ -1,6 +1,7 @@
 import { expect, test as base, type Page } from "@playwright/test";
 
 const PASSWORD = "test-e2e-password";
+const NEW_PASSWORD = "another-e2e-password";
 /** Longer than the access token lifetime set in e2e/compose.yaml. */
 const ACCESS_EXPIRY_MS = 6_000;
 
@@ -36,6 +37,16 @@ async function signIn(page: Page, email: string, password: string, next = "/") {
   await expect(page).not.toHaveURL(/login/);
 }
 
+/** The player is a page of its own, shown in a frame. Playing for real means that the time goes on. */
+async function expectPlayingFrom(page: Page, seconds: number) {
+  const player = page.frameLocator("iframe");
+  const currentTime = () => player.locator("video").evaluate((video: HTMLVideoElement) => video.currentTime);
+  await expect(player.getByRole("button", { name: "Pausa" })).toBeAttached();
+  await expect.poll(currentTime).toBeGreaterThanOrEqual(seconds);
+  const start = await currentTime();
+  await expect.poll(currentTime).toBeGreaterThan(start);
+}
+
 /** Clicks and waits for the server to save: an optimistic interface changes earlier. */
 async function toggle(page: Page, name: string) {
   const saved = page.waitForResponse((r) => r.request().method() !== "GET" && /\/me\/(favorites|watchlist)\//.test(r.url()) && r.status() !== 401);
@@ -67,7 +78,7 @@ test("the session renews itself when the access token expires", async ({ page })
   await signUp(page, "/movies/603");
   await expect(page.getByRole("button", { name: /account di Ada/ })).toBeVisible();
   await page.waitForTimeout(ACCESS_EXPIRY_MS);
-  expect((await page.context().cookies()).map((cookie) => cookie.name)).not.toContain("ciolaflix_access");
+  expect((await page.request.get("/api/v1/me")).status()).toBe(401);
 
   const refreshed = page.waitForResponse((r) => r.url().endsWith("/auth/refresh"));
   await toggle(page, "Aggiungi Matrix alla lista da vedere");
@@ -83,7 +94,8 @@ test("the language changes texts and catalogue and is saved in the account", asy
   // No Italian overview: the English one is used
   await expect(page.getByText("Batman faces the Joker.").first()).toBeVisible();
   const saved = page.waitForResponse((r) => r.request().method() === "PATCH" && r.status() !== 401);
-  await page.getByRole("button", { name: "English" }).click();
+  await page.getByRole("button", { name: /account di Ada/ }).click();
+  await page.getByRole("menuitemradio", { name: "English" }).click();
   await expect(page).toHaveURL(/\/en\/movies\/155$/);
   await expect(page.getByRole("heading", { level: 1, name: "The Dark Knight" })).toBeVisible();
   expect((await saved).status()).toBe(200);
@@ -107,21 +119,66 @@ test("the first visit follows the browser language", async ({ browser }) => {
 });
 
 test("an authorised file plays and resumes from the same point", async ({ page }) => {
-  await signUp(page, "/tv/1396?season=1&episode=1");
-  await page.getByRole("button", { name: "Riproduci" }).click();
-  await expect(page.getByRole("button", { name: "Pausa" })).toBeVisible();
+  await signUp(page, "/tv/1396");
+  await page.getByRole("link", { name: "Guarda S1:E1" }).click();
+  await expectPlayingFrom(page, 0);
+  const address = await page.frameLocator("iframe").locator("video").evaluate((video: HTMLVideoElement) => video.currentSrc);
+  expect(new URL(address).host).toBe(process.env.MEDIA_DOMAIN || new URL(page.url()).host);
   await page.keyboard.press("ArrowRight");
-  await page.waitForFunction(() => (document.querySelector("video")?.currentTime ?? 0) >= 10);
+  await expectPlayingFrom(page, 10);
   const saved = page.waitForResponse((r) => r.request().method() === "PUT" && r.url().includes("/me/progress/") && r.status() !== 401);
   await page.getByRole("link", { name: "Chiudi il player" }).click();
   expect((await saved).status()).toBe(204);
 
   await page.goto("/it");
-  await expect(page.getByRole("region", { name: "Continua a guardare" })).toContainText("S1 E1");
+  await expect(page.getByRole("region", { name: "Continua a guardare" })).toContainText("S1:E1");
   await page.goto("/it/tv/1396");
-  await page.getByRole("link", { name: /Riprendi S1 E1/ }).click();
-  await page.getByRole("button", { name: /Riprendi da 0:1/ }).click();
-  await page.waitForFunction(() => (document.querySelector("video")?.currentTime ?? 0) >= 10);
+  await page.getByRole("link", { name: /^Riprendi S1:E1 da 0:1/ }).click();
+  await expectPlayingFrom(page, 10);
+});
+
+test("a finished episode leads to the next one", async ({ page }) => {
+  await signUp(page, "/tv/1396");
+  await page.getByRole("link", { name: "Guarda S1:E1" }).click();
+  await expectPlayingFrom(page, 0);
+  const player = page.frameLocator("iframe");
+  await player.getByRole("slider", { name: "Posizione" }).press("End");
+  await expect(player.getByRole("button", { name: "Rivedi" })).toBeVisible();
+  // The next one has no file: nothing starts, and the show says which episode is missing
+  await page.goto("/it/tv/1396");
+  await expect(page.locator("main").getByText(/^S1:E2.*non.*disponibile/i)).toBeVisible();
+  await page.goto("/it/tv/1396?season=1&episode=2");
+  await expect(page.getByRole("heading", { name: "Non ancora disponibile" })).toBeVisible();
+});
+
+test("a new password closes the other devices, a deleted account can no longer log in", async ({ page, browser }) => {
+  const email = await signUp(page, "/settings");
+  const context = await browser.newContext({ locale: "it-IT", baseURL: process.env.BASE_URL });
+  const otherDevice = await context.newPage();
+  await signIn(otherDevice, email, PASSWORD, "/profile");
+  await expect(otherDevice).toHaveURL(/\/it\/profile$/);
+
+  await page.getByLabel("Password attuale", { exact: true }).fill(PASSWORD);
+  await page.getByLabel("Nuova password", { exact: true }).fill(NEW_PASSWORD);
+  await page.getByRole("button", { name: "Cambia password" }).click();
+  await expect(page.getByText("Password cambiata.")).toBeVisible();
+  await otherDevice.reload();
+  await expect(otherDevice).toHaveURL(/\/it\/login\?next=/);
+
+  const otherTab = await page.context().newPage();
+  await otherTab.goto("/it/movies/603");
+  await expect(otherTab.getByRole("button", { name: /account di Ada/ })).toBeVisible();
+  await page.getByRole("button", { name: "Elimina l'account" }).click();
+  await page.getByRole("alertdialog").getByLabel("Password", { exact: true }).fill(NEW_PASSWORD);
+  await page.getByRole("button", { name: "Elimina per sempre" }).click();
+  await expect(page.getByText("Il tuo account è stato eliminato.")).toBeVisible();
+  await expect(otherTab.getByRole("link", { name: "Accedi" })).toBeVisible();
+
+  await otherDevice.getByLabel("Email").fill(email);
+  await otherDevice.getByLabel("Password", { exact: true }).fill(NEW_PASSWORD);
+  await otherDevice.locator("main").getByRole("button", { name: "Accedi" }).click();
+  await expect(otherDevice.getByText("Email o password non corrette.")).toBeVisible();
+  await context.close();
 });
 
 test("search finds titles and ignores people", async ({ page }) => {
@@ -136,7 +193,7 @@ test("only an administrator sees the users", async ({ page }) => {
   expect((await page.request.get("/api/v1/admin/users")).status()).toBe(401);
 
   const email = await signUp(page, "/admin/users");
-  await expect(page.getByText("Accesso riservato")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Accesso riservato" })).toBeVisible();
   await expect(page.locator("main")).not.toContainText("@example.com");
   expect((await page.request.get("/api/v1/admin/users")).status()).toBe(403);
 

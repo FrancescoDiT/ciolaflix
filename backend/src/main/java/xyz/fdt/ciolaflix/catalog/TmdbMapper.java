@@ -51,14 +51,14 @@ final class TmdbMapper {
                         .map(season -> new SeasonSummary(season.seasonNumber(), firstText(season.name()),
                                 season.episodeCount()))
                         .toList(),
-                similar(title, MediaType.TV));
+                similar(title, MediaType.TV), title.numberOfSeasons(), title.numberOfEpisodes());
     }
 
     static SeasonDetail season(Tmdb.Season season) {
         return new SeasonDetail(season.seasonNumber(), firstText(season.name()), season.episodes().stream()
                 .map(episode -> new Episode(episode.seasonNumber(), episode.episodeNumber(), firstText(episode.name()),
                         firstText(episode.overview()), blankToNull(episode.stillPath()),
-                        positiveOrNull(episode.runtime())))
+                        positiveOrNull(episode.runtime()), Tmdb.date(episode.airDate())))
                 .toList());
     }
 

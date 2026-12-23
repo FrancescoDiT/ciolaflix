@@ -1,11 +1,12 @@
 openapi: 3.0.3
 info:
   title: Ciolaflix API
-  version: 1.0.0
+  version: 2.0.0
   description: |
     Single source of truth between `frontend/` and `backend/`. Rules for changes in `contracts/README.md`.
 
-    - **Session**: HttpOnly cookies set by the server. Tokens never appear in bodies.
+    - **Session**: HttpOnly cookies set by the server. Tokens never appear in bodies. A session ends after a period
+      without use and in any case at a fixed date; the server can also close it at any time, with immediate effect.
     - **CSRF**: every method other than GET requires the `X-XSRF-TOKEN` header, copied from the readable cookie
       `XSRF-TOKEN`. The cookie comes from `GET /auth/csrf`.
     - **Language**: catalogue data depends on the `locale` parameter (`it` or `en`).
@@ -88,12 +89,13 @@ paths:
       responses:
         '204': { description: Cookies rotated }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
         default: { $ref: '#/components/responses/Problem' }
   /auth/logout:
     post:
       tags: [Auth]
       operationId: logout
-      summary: Revokes the refresh token and clears the cookies
+      summary: Closes the session and clears the cookies
       description: Idempotent. Answers 204 even without a valid session.
       security: []
       parameters: [{ $ref: '#/components/parameters/Csrf' }]
@@ -126,6 +128,53 @@ paths:
         '400': { $ref: '#/components/responses/ValidationFailed' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         default: { $ref: '#/components/responses/Problem' }
+  /me/password:
+    put:
+      tags: [Profile]
+      operationId: changePassword
+      summary: Changes the password and closes every other session
+      description: |
+        The current session continues with new cookies. A wrong current password gives 401 `BAD_CREDENTIALS`; too many
+        wrong ones give 429.
+      parameters: [{ $ref: '#/components/parameters/Csrf' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ChangePasswordRequest' } } }
+      responses:
+        '204': { description: Password changed. The session cookies are set. }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        default: { $ref: '#/components/responses/Problem' }
+  /me/sessions/others:
+    delete:
+      tags: [Profile]
+      operationId: closeOtherSessions
+      summary: Closes every session of the user except the current one (idempotent)
+      parameters: [{ $ref: '#/components/parameters/Csrf' }]
+      responses:
+        '204': { description: Only the current session is open }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Problem' }
+  /me/deletion:
+    post:
+      tags: [Profile]
+      operationId: deleteAccount
+      summary: Permanently deletes the account with its lists, progress and sessions
+      description: |
+        Asks for the password again: a wrong one gives 401 `BAD_CREDENTIALS`, too many wrong ones give 429.
+        Administrators cannot delete their own account and get 403 `FORBIDDEN`.
+      parameters: [{ $ref: '#/components/parameters/Csrf' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/DeleteAccountRequest' } } }
+      responses:
+        '204': { description: Account deleted. The session cookies are cleared. }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        default: { $ref: '#/components/responses/Problem' }
   /catalog/trending:
     get:
       tags: [Catalog]
@@ -149,7 +198,7 @@ paths:
       tags: [Catalog]
       operationId: getCollection
       summary: Predefined collection of movies or TV shows
-      description: "`latest` means in cinemas for movies and on the air for TV shows."
+      description: "`latest` means in the cinemas of the country of the language for movies, on the air for TV shows."
       security: []
       parameters:
         - name: collection
@@ -183,6 +232,7 @@ paths:
       tags: [Catalog]
       operationId: discover
       summary: Titles of a genre
+      description: The most popular first, without those that have only a few votes.
       security: []
       parameters:
         - $ref: '#/components/parameters/MediaTypeRequired'
@@ -336,6 +386,11 @@ paths:
       tags: [Library]
       operationId: getProgressList
       summary: Titles to continue, most recent first
+      description: |
+        One item per title, among the 100 watched most recently. A movie leaves the list at 95%. For a TV show
+        `progress` is the episode to play: the one left halfway (`watching`) or, after a finished one, the next episode
+        already aired (`next_up`). Without a next episode the show leaves the list, and comes back when one airs.
+        A special (season 0) is never offered.
       parameters: *libraryListParams
       responses:
         '200':
@@ -349,21 +404,26 @@ paths:
     get:
       tags: [Library]
       operationId: getProgress
-      summary: Progress of a title
+      summary: Where to resume a title
+      description: |
+        Same rules as the list, but it also answers for titles that are not in it: `finished` means there is nothing
+        left to resume. 404 only if the title was never watched.
       responses:
         '200':
           description: Progress
           content: { application/json: { schema: { $ref: '#/components/schemas/Progress' } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
         default: { $ref: '#/components/responses/Problem' }
     put:
       tags: [Library]
       operationId: saveProgress
       summary: Saves progress (last write wins)
       description: |
-        `seasonNumber` and `episodeNumber` are required for `tv` and forbidden for `movie`; otherwise 400
-        with code `INVALID_EPISODE`.
+        One position per movie or episode. `seasonNumber` and `episodeNumber` are required for `tv` and forbidden for
+        `movie`; otherwise 400 with code `INVALID_EPISODE`. An episode unknown to TMDB gives 404. A position past the
+        duration is saved as the duration. At most 60 saves a minute per user, then 429.
       parameters: [{ $ref: '#/components/parameters/Csrf' }]
       requestBody:
         required: true
@@ -373,22 +433,39 @@ paths:
         '400': { $ref: '#/components/responses/ValidationFailed' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
         '502': { $ref: '#/components/responses/UpstreamUnavailable' }
         default: { $ref: '#/components/responses/Problem' }
     delete:
       tags: [Library]
       operationId: deleteProgress
       summary: Removes from "continue watching" (idempotent)
+      description: The saved positions stay. The title comes back to the list at the next save.
       parameters: [{ $ref: '#/components/parameters/Csrf' }]
       responses: *deleteEntry
+  /me/progress/tv/{tmdbId}/episodes:
+    get:
+      tags: [Library]
+      operationId: getEpisodesProgress
+      summary: Saved positions of the episodes of a TV show
+      description: In season and episode order. Only `watching` and `finished`; empty if nothing was watched.
+      parameters: [{ $ref: '#/components/parameters/TmdbId' }]
+      responses:
+        '200':
+          description: Positions
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Progress' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Problem' }
   /playback/{mediaType}/{tmdbId}:
     get:
       tags: [Playback]
       operationId: getPlayback
       summary: Playable source
       description: |
-        Returns a file from the operator's authorised library, if there is one, otherwise the official
-        trailer. With `kind: none` the client shows the "not available" state.
+        Returns a file from the operator's authorised library. With `kind: none` there is no file for the
+        title and the client shows the "not available" state.
       security: []
       parameters:
         - $ref: '#/components/parameters/MediaTypePath'
@@ -399,14 +476,11 @@ paths:
         - name: episodeNumber
           in: query
           schema: { type: integer, minimum: 1 }
-        - $ref: '#/components/parameters/Locale'
       responses:
         '200':
           description: Source
           content: { application/json: { schema: { $ref: '#/components/schemas/PlaybackSource' } } }
         '400': { $ref: '#/components/responses/ValidationFailed' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
         default: { $ref: '#/components/responses/Problem' }
   /admin/users:
     get:
@@ -514,10 +588,22 @@ components:
       required: [email, password, firstName, lastName]
       properties:
         email: { type: string, format: email, maxLength: 254 }
-        password: { type: string, format: password, minLength: 8, maxLength: 72, description: 'At most 72 UTF-8 bytes, the BCrypt limit' }
+        password: { $ref: '#/components/schemas/NewPassword' }
         firstName: { type: string, minLength: 1, maxLength: 80 }
         lastName: { type: string, minLength: 1, maxLength: 80 }
         preferredLocale: { $ref: '#/components/schemas/Locale' }
+    NewPassword: { type: string, format: password, minLength: 8, maxLength: 72, description: 'At most 72 UTF-8 bytes, the BCrypt limit' }
+    ChangePasswordRequest:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword: { type: string, format: password, minLength: 1, maxLength: 72 }
+        newPassword: { $ref: '#/components/schemas/NewPassword' }
+    DeleteAccountRequest:
+      type: object
+      required: [password]
+      properties:
+        password: { type: string, format: password, minLength: 1, maxLength: 72 }
     LoginRequest:
       type: object
       required: [email, password]
@@ -536,7 +622,7 @@ components:
       type: object
       required: [id, email, firstName, lastName, preferredLocale, role]
       properties:
-        id: { type: integer, format: int64 }
+        id: { type: string, format: uuid }
         email: { type: string, format: email }
         firstName: { type: string }
         lastName: { type: string }
@@ -550,7 +636,7 @@ components:
       type: object
       required: [id, email, firstName, lastName, preferredLocale, role, createdAt]
       properties:
-        id: { type: integer, format: int64 }
+        id: { type: string, format: uuid }
         email: { type: string, format: email }
         firstName: { type: string }
         lastName: { type: string }
@@ -621,7 +707,7 @@ components:
         similar: { type: array, items: { $ref: '#/components/schemas/MediaSummary' } }
     TvShowDetail:
       type: object
-      required: [media, genres, creators, cast, seasons, similar]
+      required: [media, genres, creators, cast, seasons, similar, numberOfSeasons, numberOfEpisodes]
       properties:
         media: { $ref: '#/components/schemas/MediaSummary' }
         genres: { type: array, items: { $ref: '#/components/schemas/Genre' } }
@@ -629,6 +715,8 @@ components:
         cast: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/CastMember' } }
         seasons: { type: array, items: { $ref: '#/components/schemas/SeasonSummary' } }
         similar: { type: array, items: { $ref: '#/components/schemas/MediaSummary' } }
+        numberOfSeasons: { type: integer, nullable: true, description: Without the specials }
+        numberOfEpisodes: { type: integer, nullable: true, description: Without the specials }
     SeasonSummary:
       type: object
       required: [seasonNumber, name, episodeCount]
@@ -645,7 +733,7 @@ components:
         episodes: { type: array, items: { $ref: '#/components/schemas/Episode' } }
     Episode:
       type: object
-      required: [seasonNumber, episodeNumber, title, overview, stillPath, runtimeMinutes]
+      required: [seasonNumber, episodeNumber, title, overview, stillPath, runtimeMinutes, airDate]
       properties:
         seasonNumber: { type: integer }
         episodeNumber: { type: integer }
@@ -653,6 +741,7 @@ components:
         overview: { type: string }
         stillPath: { $ref: '#/components/schemas/ImagePath' }
         runtimeMinutes: { type: integer, nullable: true }
+        airDate: { type: string, format: date, nullable: true, description: Null if TMDB does not know it yet }
     LibraryStatus:
       type: object
       required: [favorites, watchlist]
@@ -664,20 +753,27 @@ components:
       required: [positionSeconds, durationSeconds]
       properties:
         positionSeconds: { type: integer, minimum: 0 }
-        durationSeconds: { type: integer, minimum: 1 }
+        durationSeconds: { type: integer, minimum: 1, maximum: 86400 }
         seasonNumber: { type: integer, minimum: 0 }
         episodeNumber: { type: integer, minimum: 1 }
+    ProgressStatus:
+      type: string
+      enum: [watching, next_up, finished]
+      description: |
+        `watching`: below 95%. `next_up`: next episode of a TV show, not started, with position and duration 0.
+        `finished`: from 95% on.
     Progress:
       type: object
-      required: [mediaType, tmdbId, positionSeconds, durationSeconds, seasonNumber, episodeNumber, updatedAt]
+      required: [mediaType, tmdbId, status, positionSeconds, durationSeconds, seasonNumber, episodeNumber, updatedAt]
       properties:
         mediaType: { $ref: '#/components/schemas/MediaType' }
         tmdbId: { type: integer, format: int64 }
+        status: { $ref: '#/components/schemas/ProgressStatus' }
         positionSeconds: { type: integer }
         durationSeconds: { type: integer }
         seasonNumber: { type: integer, nullable: true }
         episodeNumber: { type: integer, nullable: true }
-        updatedAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time, description: When the user last watched this title }
     ProgressItem:
       type: object
       required: [media, progress]
@@ -694,8 +790,7 @@ components:
         totalItems: { type: integer }
     PlaybackSource:
       type: object
-      required: [kind, url, youtubeKey]
+      required: [kind, url]
       properties:
-        kind: { type: string, enum: [hls, mp4, youtube_trailer, none] }
+        kind: { type: string, enum: [hls, mp4, none] }
         url: { type: string, nullable: true, description: Set for `hls` and `mp4` }
-        youtubeKey: { type: string, nullable: true, description: Set for `youtube_trailer` }

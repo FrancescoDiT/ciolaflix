@@ -8,15 +8,24 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.support.TransactionTemplate;
 import xyz.fdt.ciolaflix.support.ApiClient;
 import xyz.fdt.ciolaflix.support.IntegrationTest;
 
@@ -26,7 +35,9 @@ class AuthTest extends IntegrationTest {
     private static final String REFRESH = "ciolaflix_refresh";
 
     @Autowired
-    RefreshTokens refreshTokens;
+    Sessions sessions;
+    @Autowired
+    TransactionTemplate transactions;
 
     ApiClient client;
 
@@ -51,12 +62,23 @@ class AuthTest extends IntegrationTest {
         client.get("/me").andExpect(status().isOk());
 
         Cookie lastRefresh = client.cookie(REFRESH);
+        Cookie lastAccess = client.cookie(ACCESS);
         client.post("/auth/logout", null).andExpect(status().isNoContent());
         assertThat(client.cookie(ACCESS)).isNull();
         assertThat(client.cookie(REFRESH)).isNull();
         client.get("/me").andExpect(status().isUnauthorized());
+        new ApiClient(mvc).withCookie(lastAccess).get("/me").andExpect(status().isUnauthorized());
         client.withCookie(lastRefresh).post("/auth/refresh", null).andExpect(status().isUnauthorized());
         client.withoutCookie(REFRESH).post("/auth/logout", null).andExpect(status().isNoContent());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {ACCESS, REFRESH})
+    void logoutNeedsOnlyOneOfTheCookies(String missing) throws Exception {
+        client.signedUp("ada@example.com");
+        client.withoutCookie(missing).post("/auth/logout", null).andExpect(status().isNoContent());
+        assertThat(count("sessions")).isZero();
+        assertThat(count("refresh_tokens")).isZero();
     }
 
     @Test
@@ -65,16 +87,20 @@ class AuthTest extends IntegrationTest {
                 .andExpect(status().isCreated()).andReturn().getResponse();
         for (String name : List.of(ACCESS, REFRESH)) {
             Cookie cookie = response.getCookie(name);
+            assertThat(cookie.getMaxAge()).isEqualTo(-1);
             assertThat(cookie.isHttpOnly()).isTrue();
             assertThat(cookie.getSecure()).isTrue();
             assertThat(cookie.getAttribute("SameSite")).isEqualTo("Lax");
             assertThat(response.getContentAsString()).doesNotContain(cookie.getValue());
         }
         assertThat(response.getCookie(REFRESH).getPath()).isEqualTo("/api/v1/auth");
-        assertThat(response.getCookie(REFRESH).getMaxAge()).isEqualTo(-1);
         assertThat(jdbc.queryForObject("select token_hash from refresh_tokens", String.class))
                 .isNotEqualTo(response.getCookie(REFRESH).getValue());
         assertThat(jdbc.queryForObject("select password_hash from users", String.class)).startsWith("{bcrypt}");
+        String claims = new String(Base64.getUrlDecoder().decode(response.getCookie(ACCESS).getValue().split("\\.")[1]),
+                StandardCharsets.UTF_8);
+        assertThat(JsonPath.<Map<String, Object>>read(claims, "$"))
+                .containsOnlyKeys("iss", "aud", "sub", "sid", "iat", "exp");
     }
 
     @Test
@@ -82,13 +108,36 @@ class AuthTest extends IntegrationTest {
         client.signedUp("ada@example.com");
         client.post("/auth/login", login("ada@example.com", "correct horse", true)).andExpect(status().isOk());
         int thirtyDays = (int) Duration.ofDays(30).toSeconds();
-        assertThat(client.cookie(REFRESH).getMaxAge()).isEqualTo(thirtyDays);
-        client.post("/auth/refresh", null).andExpect(status().isNoContent());
-        assertThat(client.cookie(REFRESH).getMaxAge()).isEqualTo(thirtyDays);
+        for (int i = 0; i < 2; i++) {
+            assertThat(client.cookie(REFRESH).getMaxAge()).isEqualTo(thirtyDays);
+            assertThat(client.cookie(ACCESS).getMaxAge()).isEqualTo((int) Duration.ofMinutes(15).toSeconds());
+            client.post("/auth/refresh", null).andExpect(status().isNoContent());
+        }
     }
 
     @Test
-    void reusedRefreshTokenRevokesTheFamilyOnlyAfterTheGracePeriod() throws Exception {
+    void sessionsEndEvenIfTheyAreUsed() throws Exception {
+        client.signedUp("ada@example.com");
+        client.post("/auth/login", login("ada@example.com", "correct horse", true)).andExpect(status().isOk());
+        assertThat(jdbc.queryForList("""
+                select timestampdiff(day, created_at, expires_at) from sessions order by expires_at""", Integer.class))
+                .containsExactly(7, 90);
+
+        jdbc.update("update sessions set expires_at = utc_timestamp(6) + interval 1 hour");
+        client.post("/auth/refresh", null).andExpect(status().isNoContent());
+        assertThat(client.cookie(REFRESH).getMaxAge()).isBetween(3500, 3600);
+
+        jdbc.update("""
+                update sessions set created_at = created_at - interval 1 year,
+                    expires_at = utc_timestamp(6) - interval 1 second""");
+        client.get("/me").andExpect(status().isUnauthorized());
+        client.post("/auth/refresh", null).andExpect(status().isUnauthorized());
+        sessions.deleteExpired();
+        assertThat(count("sessions")).isZero();
+    }
+
+    @Test
+    void reusedRefreshTokenClosesTheSessionOnlyAfterTheGracePeriod() throws Exception {
         client.signedUp("ada@example.com");
         Cookie stolen = client.cookie(REFRESH);
         client.post("/auth/refresh", null).andExpect(status().isNoContent());
@@ -98,7 +147,9 @@ class AuthTest extends IntegrationTest {
         otherTab.post("/auth/refresh", null).andExpect(status().isNoContent());
 
         jdbc.update("update refresh_tokens set used_at = used_at - interval 1 minute where used_at is not null");
+        client.get("/me").andExpect(status().isOk());
         new ApiClient(mvc).withCookie(stolen).post("/auth/refresh", null).andExpect(status().isUnauthorized());
+        client.get("/me").andExpect(status().isUnauthorized());
         client.withCookie(current).post("/auth/refresh", null).andExpect(status().isUnauthorized());
         otherTab.post("/auth/refresh", null).andExpect(status().isUnauthorized());
     }
@@ -107,7 +158,7 @@ class AuthTest extends IntegrationTest {
     void simultaneousRefreshesBothSucceed() throws Exception {
         client.signedUp("ada@example.com");
         String token = client.cookie(REFRESH).getValue();
-        Callable<Boolean> refresh = () -> refreshTokens.rotate(token).isPresent();
+        Callable<Boolean> refresh = () -> sessions.renew(token).isPresent();
         try (var pool = Executors.newFixedThreadPool(4)) {
             for (var result : pool.invokeAll(List.of(refresh, refresh, refresh, refresh))) {
                 assertThat(result.get()).isTrue();
@@ -120,8 +171,18 @@ class AuthTest extends IntegrationTest {
         client.signedUp("ada@example.com");
         jdbc.update("update refresh_tokens set expires_at = expires_at - interval 1 year");
         client.post("/auth/refresh", null).andExpect(status().isUnauthorized());
-        refreshTokens.deleteExpired();
-        assertThat(jdbc.queryForObject("select count(*) from refresh_tokens", Integer.class)).isZero();
+        sessions.deleteExpired();
+        assertThat(count("refresh_tokens")).isZero();
+    }
+
+    @Test
+    void renewalsAreLimitedPerSession() throws Exception {
+        client.signedUp("ada@example.com");
+        for (int i = 0; i < 20; i++) {
+            client.post("/auth/refresh", null).andExpect(status().isNoContent());
+        }
+        client.post("/auth/refresh", null).andExpect(status().isTooManyRequests());
+        client.get("/me").andExpect(status().isOk());
     }
 
     @Test
@@ -178,6 +239,60 @@ class AuthTest extends IntegrationTest {
     }
 
     @Test
+    void onlyFailedLoginsCount() throws Exception {
+        client.signedUp("ada@example.com");
+        for (int i = 0; i < 11; i++) {
+            client.post("/auth/login", login("ada@example.com", "correct horse", false)).andExpect(status().isOk());
+        }
+    }
+
+    @Test
+    void signupsAreLimitedPerNetwork() throws Exception {
+        for (int i = 0; i < 20; i++) {
+            new ApiClient(mvc).signedUp("user" + i + "@example.com");
+        }
+        client.post("/auth/signup", signup("ada@example.com", "correct horse")).andExpect(status().isTooManyRequests());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "2001:db8:1:2::1,    2001:db8:1:2:ffff::9, true",
+        "2001:db8:1:2::1,    2001:db8:1:3::1,      false",
+        "192.0.2.1,          192.0.2.2,            false",
+        "::ffff:192.0.2.1,   192.0.2.1,            true",
+        "not an address,     not an address,       true"
+    })
+    void addressesOfTheSameNetworkShareTheLimit(String first, String second, boolean same) {
+        assertThat(AttemptLimiter.network(first).equals(AttemptLimiter.network(second))).isEqualTo(same);
+    }
+
+    @Test
+    void aPasswordChangedDuringTheLoginStopsIt() throws Exception {
+        client.signedUp("ada@example.com");
+        try (var pool = Executors.newSingleThreadExecutor()) {
+            Future<Integer> login = transactions.execute(tx -> {
+                jdbc.update("update users set password_hash = 'other'");
+                Future<Integer> started = pool.submit(() -> new ApiClient(mvc)
+                        .post("/auth/login", login("ada@example.com", "correct horse", false))
+                        .andReturn().getResponse().getStatus());
+                // It has read the old hash and is waiting for the user
+                assertThat(started).failsWithin(Duration.ofSeconds(1));
+                return started;
+            });
+            assertThat(login.get()).isEqualTo(401);
+        }
+    }
+
+    @Test
+    void csrfTokenStaysTheSameWhileLoggedIn() throws Exception {
+        client.signedUp("ada@example.com");
+        String token = client.cookie("XSRF-TOKEN").getValue();
+        client.get("/me").andExpect(status().isOk());
+        client.delete("/me/sessions/others").andExpect(status().isNoContent());
+        assertThat(client.cookie("XSRF-TOKEN").getValue()).isEqualTo(token);
+    }
+
+    @Test
     void forgedAccessTokenIsIgnored() throws Exception {
         client.withCookie(new Cookie(ACCESS, "eyJhbGciOiJub25lIn0.eyJzdWIiOiIxIn0."));
         client.get("/me").andExpect(status().isUnauthorized());
@@ -186,8 +301,12 @@ class AuthTest extends IntegrationTest {
 
     @Test
     void shortSecretIsRejected() {
-        assertThatThrownBy(() -> new SessionProperties("short", null, null, null, null))
+        assertThatThrownBy(() -> new SessionProperties("short", null, null, null, null, null, null))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    private int count(String table) {
+        return jdbc.queryForObject("select count(*) from " + table, Integer.class);
     }
 
     private static String signup(String email, String password) {

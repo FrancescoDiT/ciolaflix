@@ -1,7 +1,11 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
+import { toast } from "sonner";
 import { afterEach, beforeEach, vi } from "vitest";
 import { navigation, resetNavigation } from "./navigation";
+
+// A request that outlives its test must not reach the network: the next test would wait for the same answer.
+globalThis.fetch = () => Promise.reject(new TypeError("There is no network in the tests"));
 
 vi.mock("server-only", () => ({}));
 
@@ -43,6 +47,8 @@ if (typeof window !== "undefined") {
 
 afterEach(() => {
   cleanup();
+  // Sonner shows the old messages again to whoever mounts it next.
+  toast.dismiss();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });

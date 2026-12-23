@@ -1,6 +1,8 @@
 package xyz.fdt.ciolaflix.catalog;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 
 /** Only the parts of the TMDB responses that are needed. Missing lists become empty. */
@@ -24,7 +26,10 @@ final class Tmdb {
             @JsonProperty("vote_average") Double voteAverage, @JsonProperty("release_date") String releaseDate,
             @JsonProperty("first_air_date") String firstAirDate, @JsonProperty("genre_ids") List<Integer> genreIds,
             @JsonProperty("media_type") String mediaType, List<Named> genres, Integer runtime, Credits credits,
-            @JsonProperty("created_by") List<Named> createdBy, List<Season> seasons, Page similar, Videos videos) {
+            @JsonProperty("created_by") List<Named> createdBy, List<Season> seasons,
+            @JsonProperty("number_of_seasons") Integer numberOfSeasons,
+            @JsonProperty("number_of_episodes") Integer numberOfEpisodes,
+            @JsonProperty("last_episode_to_air") Episode lastEpisodeToAir, Page similar) {
 
         Title {
             genres = orEmpty(genres);
@@ -69,17 +74,27 @@ final class Tmdb {
     }
 
     record Episode(@JsonProperty("season_number") int seasonNumber, @JsonProperty("episode_number") int episodeNumber,
-            String name, String overview, @JsonProperty("still_path") String stillPath, Integer runtime) {
-    }
+            String name, String overview, @JsonProperty("still_path") String stillPath, Integer runtime,
+            @JsonProperty("air_date") String airDate) {
 
-    record Videos(List<Video> results) {
+        EpisodeNumber number() {
+            return new EpisodeNumber(seasonNumber, episodeNumber);
+        }
 
-        Videos {
-            results = orEmpty(results);
+        /** An unknown date means not yet. */
+        boolean airedBy(LocalDate day) {
+            LocalDate date = date(airDate);
+            return date != null && !date.isAfter(day);
         }
     }
 
-    record Video(String key, String site, String type, Boolean official, @JsonProperty("iso_639_1") String language) {
+    /** TMDB leaves unknown dates empty. */
+    static LocalDate date(String value) {
+        try {
+            return value == null ? null : LocalDate.parse(value);
+        } catch (DateTimeParseException e) {
+            return null;
+        }
     }
 
     private static <T> List<T> orEmpty(List<T> list) {

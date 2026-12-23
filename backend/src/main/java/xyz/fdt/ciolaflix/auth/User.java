@@ -4,43 +4,45 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import java.time.Instant;
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
-import xyz.fdt.ciolaflix.api.model.Locale;
-import xyz.fdt.ciolaflix.api.model.UserProfile;
-import xyz.fdt.ciolaflix.api.model.UserRole;
+import java.util.UUID;
+import org.hibernate.annotations.DynamicUpdate;
+import org.hibernate.annotations.UuidGenerator;
 import xyz.fdt.ciolaflix.shared.ApiException;
+import xyz.fdt.ciolaflix.shared.Role;
 
+/**
+ * Updates write only the changed columns: writing them all would give back a role removed while the user was saving their
+ * profile.
+ */
 @Entity
 @Table(name = "users")
+@DynamicUpdate
 public class User {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @GeneratedValue
+    @UuidGenerator(style = UuidGenerator.Style.VERSION_7)
+    private UUID id;
     private String email;
     private String passwordHash;
     private String firstName;
     private String lastName;
     @Enumerated(EnumType.STRING)
-    @JdbcTypeCode(SqlTypes.VARCHAR)
-    private Locale preferredLocale;
+    private Language preferredLocale;
     @Enumerated(EnumType.STRING)
-    @JdbcTypeCode(SqlTypes.VARCHAR)
-    private UserRole role = UserRole.USER;
+    private Role role = Role.USER;
     private Instant createdAt;
     private Instant updatedAt;
 
     protected User() {
     }
 
-    public User(String email, String passwordHash, String firstName, String lastName, Locale preferredLocale) {
+    public User(String email, String passwordHash, String firstName, String lastName, Language preferredLocale) {
         this.email = AuthService.normalize(email);
         this.passwordHash = passwordHash;
         this.firstName = firstName;
@@ -49,8 +51,8 @@ public class User {
     }
 
     static User admin(String email, String passwordHash) {
-        User user = new User(email, passwordHash, "Admin", "Ciolaflix", Locale.IT);
-        user.role = UserRole.ADMIN;
+        User user = new User(email, passwordHash, "Admin", "Ciolaflix", Language.IT);
+        user.role = Role.ADMIN;
         return user;
     }
 
@@ -73,7 +75,7 @@ public class User {
         updatedAt = Instant.now();
     }
 
-    public Long getId() {
+    public UUID getId() {
         return id;
     }
 
@@ -81,8 +83,12 @@ public class User {
         return email;
     }
 
-    public String getPasswordHash() {
+    String getPasswordHash() {
         return passwordHash;
+    }
+
+    void setPasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
     }
 
     public String getFirstName() {
@@ -101,23 +107,15 @@ public class User {
         this.lastName = lastName;
     }
 
-    public Locale getPreferredLocale() {
+    public Language getPreferredLocale() {
         return preferredLocale;
     }
 
-    public void setPreferredLocale(Locale preferredLocale) {
+    public void setPreferredLocale(Language preferredLocale) {
         this.preferredLocale = preferredLocale;
     }
 
-    public UserRole getRole() {
+    public Role getRole() {
         return role;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
-    }
-
-    public UserProfile toProfile() {
-        return new UserProfile(id, email, firstName, lastName, preferredLocale, role);
     }
 }

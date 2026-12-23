@@ -14,6 +14,8 @@ export type UserPage = Schemas["UserPage"];
 export type SignupRequest = Schemas["SignupRequest"];
 export type LoginRequest = Schemas["LoginRequest"];
 export type UpdateProfileRequest = Schemas["UpdateProfileRequest"];
+export type ChangePasswordRequest = Schemas["ChangePasswordRequest"];
+export type DeleteAccountRequest = Schemas["DeleteAccountRequest"];
 export type MediaKey = Schemas["MediaKey"];
 export type MediaSummary = Schemas["MediaSummary"];
 export type MediaPage = Schemas["MediaPage"];
@@ -24,6 +26,8 @@ export type TvShowDetail = Schemas["TvShowDetail"];
 export type SeasonSummary = Schemas["SeasonSummary"];
 export type SeasonDetail = Schemas["SeasonDetail"];
 export type Episode = Schemas["Episode"];
+/** What identifies an episode within its show. */
+export type EpisodeRef = Pick<Episode, "seasonNumber" | "episodeNumber">;
 export type LibraryStatus = Schemas["LibraryStatus"];
 export type SaveProgressRequest = Schemas["SaveProgressRequest"];
 export type Progress = Schemas["Progress"];

@@ -1,9 +1,11 @@
 package xyz.fdt.ciolaflix.auth;
 
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.Instant;
 
@@ -15,39 +17,19 @@ class RefreshToken {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-    private Long userId;
-    private String familyId;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    private Session session;
     private String tokenHash;
-    private boolean remember;
     private Instant expiresAt;
     private Instant usedAt;
-    private Instant revokedAt;
 
     protected RefreshToken() {
     }
 
-    RefreshToken(Long userId, String familyId, String tokenHash, boolean remember, Instant expiresAt) {
-        this.userId = userId;
-        this.familyId = familyId;
+    RefreshToken(Session session, String tokenHash, Instant expiresAt) {
+        this.session = session;
         this.tokenHash = tokenHash;
-        this.remember = remember;
         this.expiresAt = expiresAt;
-    }
-
-    Long getId() {
-        return id;
-    }
-
-    Long getUserId() {
-        return userId;
-    }
-
-    String getFamilyId() {
-        return familyId;
-    }
-
-    boolean isRemember() {
-        return remember;
     }
 
     Instant getExpiresAt() {
@@ -58,7 +40,7 @@ class RefreshToken {
         return usedAt;
     }
 
-    Instant getRevokedAt() {
-        return revokedAt;
+    void use(Instant now) {
+        usedAt = now;
     }
 }

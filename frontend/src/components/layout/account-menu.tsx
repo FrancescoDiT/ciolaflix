@@ -1,9 +1,11 @@
 "use client";
 
-import { LogOutIcon, SettingsIcon, UserIcon, UsersIcon } from "lucide-react";
+import { cn } from "cn";
+import { LogOutIcon, SettingsIcon, SlidersHorizontalIcon, UserIcon, UsersIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useEffect, useRef } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,73 +14,128 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Skeleton } from "@/components/ui/skeleton";
+import { useForgetSaveElsewhere } from "@/features/session/pending-save";
 import { loginHref } from "@/features/session/safe-next";
 import { useCurrentPath } from "@/features/session/use-current-path";
 import { useLogout, useSession } from "@/features/session/use-session";
 import { Link } from "@/i18n/navigation";
+import type { UserProfile } from "@/lib/api/types";
+import { initialsOf } from "@/lib/initials";
 import { useErrorMessage } from "@/lib/use-error-message";
+import { barBlock } from "./bar-block";
+import { PreferenceItems } from "./preference-items";
+import { useIsAuthPage } from "./use-is-auth-page";
 
-export function AccountMenu() {
+const SQUARE = cn(barBlock, "grid w-12 place-items-center lg:w-13");
+
+export function LoginLink() {
   const t = useTranslations("nav");
   const session = useSession();
   const path = useCurrentPath();
+  const isAuthPage = useIsAuthPage();
+  useForgetSaveElsewhere(isAuthPage);
+  if (isAuthPage || session.status === "loading" || session.status === "user") return null;
+  return (
+    <Link
+      href={loginHref(path)}
+      className={cn(
+        barBlock,
+        "flex items-center border-background bg-primary px-4 font-semibold whitespace-nowrap text-primary-foreground hover:bg-accent hover:text-accent-foreground lg:px-5",
+      )}
+    >
+      {t("login")}
+    </Link>
+  );
+}
+
+function UserItems({ user }: { user: UserProfile }) {
+  const t = useTranslations("nav");
+  return (
+    <>
+      <DropdownMenuLabel>
+        <span className="block truncate">{`${user.firstName} ${user.lastName}`}</span>
+        <span className="block truncate text-sm font-normal text-muted-foreground">{user.email}</span>
+      </DropdownMenuLabel>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem asChild>
+        <Link href="/profile">
+          <UserIcon aria-hidden="true" /> {t("profile")}
+        </Link>
+      </DropdownMenuItem>
+      <DropdownMenuItem asChild>
+        <Link href="/settings">
+          <SettingsIcon aria-hidden="true" /> {t("settings")}
+        </Link>
+      </DropdownMenuItem>
+      {user.role === "admin" ? (
+        <DropdownMenuItem asChild>
+          <Link href="/admin/users">
+            <UsersIcon aria-hidden="true" /> {t("users")}
+          </Link>
+        </DropdownMenuItem>
+      ) : null}
+      <DropdownMenuSeparator />
+    </>
+  );
+}
+
+/** A new language mounts the whole page again, this menu included: focus has to go back to its button. */
+let hasJustChangedLocale = false;
+
+function useFocusAfterLocaleChange() {
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!hasJustChangedLocale) return;
+    hasJustChangedLocale = false;
+    if (document.activeElement === document.body) triggerRef.current?.focus();
+  }, []);
+  return triggerRef;
+}
+
+/** Until the session is known, and for a guest, only language and theme. A square of the same size in every state. */
+export function AccountMenu() {
+  const t = useTranslations("nav");
+  const { user } = useSession();
+  const triggerRef = useFocusAfterLocaleChange();
+  // Not inside the menu: it closes before the answer, and the error would go unseen.
   const logout = useLogout();
   const errorMessage = useErrorMessage();
 
-  // Same size in every state: the bar does not shift once the session is known.
-  if (session.status === "loading") return <Skeleton className="h-10 w-24 rounded-full" />;
-  if (session.status !== "user") {
-    return (
-      <Button asChild variant="outline" className="w-24 rounded-full">
-        <Link href={loginHref(path)}>{t("login")}</Link>
-      </Button>
-    );
-  }
-
-  const { firstName, lastName, email, role } = session.user;
-  const initials = `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
+  const initials = user ? initialsOf(user) : "";
   return (
-    <div className="flex w-24 justify-end">
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          aria-label={t("account", { name: firstName, initials })}
-          className="grid size-10 place-items-center rounded-full border border-input bg-secondary text-sm font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          {initials}
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-60">
-          <DropdownMenuLabel>
-            <span className="block truncate">{`${firstName} ${lastName}`}</span>
-            <span className="block truncate font-normal text-muted-foreground">{email}</span>
-          </DropdownMenuLabel>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem asChild className="min-h-10">
-            <Link href="/profile">
-              <UserIcon aria-hidden="true" /> {t("profile")}
-            </Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem asChild className="min-h-10">
-            <Link href="/settings">
-              <SettingsIcon aria-hidden="true" /> {t("settings")}
-            </Link>
-          </DropdownMenuItem>
-          {role === "admin" ? (
-            <DropdownMenuItem asChild className="min-h-10">
-              <Link href="/admin/users">
-                <UsersIcon aria-hidden="true" /> {t("users")}
-              </Link>
+    // Not modal: the page can still scroll and stays available to assistive technologies.
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger
+        ref={triggerRef}
+        aria-label={user ? t("account", { name: user.firstName, initials }) : t("preferences")}
+        className={cn(SQUARE, "hover:text-play", user && "border-0")}
+      >
+        {user ? (
+          <Avatar className="size-full">
+            <AvatarFallback>{initials}</AvatarFallback>
+          </Avatar>
+        ) : (
+          <SlidersHorizontalIcon aria-hidden="true" className="size-5" />
+        )}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" sideOffset={8} collisionPadding={8} className="w-64">
+        {user ? <UserItems user={user} /> : null}
+        <PreferenceItems
+          onLocaleChange={() => {
+            hasJustChangedLocale = true;
+          }}
+        />
+        {user ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onSelect={() => logout.mutate(undefined, { onError: (error) => toast.error(errorMessage(error)) })}
+            >
+              <LogOutIcon aria-hidden="true" /> {t("logout")}
             </DropdownMenuItem>
-          ) : null}
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            className="min-h-10"
-            onSelect={() => logout.mutate(undefined, { onError: (error) => toast.error(errorMessage(error)) })}
-          >
-            <LogOutIcon aria-hidden="true" /> {t("logout")}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
+          </>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

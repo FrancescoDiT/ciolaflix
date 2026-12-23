@@ -70,10 +70,10 @@ export const getSeason = cache((locale: AppLocale, tmdbId: number, seasonNumber:
 
 // Never cached: a file's address may be temporary.
 export const getPlayback = cache(
-  (locale: AppLocale, mediaType: MediaType, tmdbId: number, seasonNumber?: number, episodeNumber?: number) =>
+  (mediaType: MediaType, tmdbId: number, seasonNumber?: number, episodeNumber?: number) =>
     unwrap(
       uncached().GET("/playback/{mediaType}/{tmdbId}", {
-        params: { path: { mediaType, tmdbId }, query: { locale, seasonNumber, episodeNumber } },
+        params: { path: { mediaType, tmdbId }, query: { seasonNumber, episodeNumber } },
       }),
     ),
 );

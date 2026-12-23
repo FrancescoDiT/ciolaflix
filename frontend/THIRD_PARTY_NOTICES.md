@@ -4,9 +4,14 @@ Dependencies installed with npm carry their own licence in `node_modules`. Only 
 
 ## React Bits
 
-`src/components/react-bits/aurora.tsx` and `src/components/react-bits/spotlight-card.tsx` derive from
-[React Bits](https://www.reactbits.dev) and have been cut down. They may be used in this site, but not resold or
-redistributed as a component library.
+These files derive from components of [React Bits](https://www.reactbits.dev) and have been changed: theme colours, lucide
+icons, no animation library, no unused options. They may be used in this site, but not resold or redistributed as components.
+
+- `src/components/react-bits/pulse-heart.tsx`, from PulseHeart.
+- `src/components/react-bits/dot-grid.tsx` and `dot-grid-engine.ts`, from DotGrid.
+- `src/components/react-bits/rubber-segment.tsx`, from RubberSegment.
+- `src/components/react-bits/count-up.tsx`, from CountUp.
+- `src/components/react-bits/pixel-transition.tsx`, from PixelTransition.
 
 > MIT + Commons Clause License Condition v1.0
 >
@@ -34,10 +39,13 @@ redistributed as a component library.
 
 ## Typefaces
 
-`src/fonts` contains Big Shoulders and Figtree, under the SIL Open Font License 1.1. The licence texts are in the same
-folder.
+`src/fonts` contains two typefaces under the SIL Open Font License 1.1. The licence texts are in the same folder.
+
+- [Anybody](https://github.com/Etcetera-Type-Co/Anybody), Copyright 2020 The Anybody Project Authors
+- [Instrument Sans](https://github.com/Instrument/instrument-sans), Copyright 2022 The Instrument Sans Project Authors
 
 ## TMDB
 
-`public/tmdb.svg` is the official [TMDB](https://www.themoviedb.org/about/logos-attribution) logo, used for the
-attribution required by the terms of their API.
+`public/tmdb-black.svg` and `public/tmdb-white.svg` are the official
+[TMDB](https://www.themoviedb.org/about/logos-attribution) logo, used for the attribution required by the terms of their API.
+Shape and proportions are the original ones. It is in one colour, black or white, as their FAQ allows.

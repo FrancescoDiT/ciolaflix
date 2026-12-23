@@ -26,7 +26,7 @@ export function ShareButton({ title, href, locale }: { title: string; href: stri
   };
 
   return (
-    <Button variant="outline" size="icon-lg" aria-label={t("share")} title={t("share")} onClick={share}>
+    <Button variant="outline" size="icon" aria-label={t("share")} title={t("share")} onClick={share}>
       <Share2Icon aria-hidden="true" className="size-5" />
     </Button>
   );

@@ -3,43 +3,38 @@ package xyz.fdt.ciolaflix.library;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.IdClass;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.io.Serializable;
 import java.time.Instant;
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
+import java.util.UUID;
+import xyz.fdt.ciolaflix.auth.User;
 
 @Entity
 @Table(name = "library_entries")
 @IdClass(LibraryEntry.Key.class)
 class LibraryEntry {
 
-    record Key(Long userId, ListType listType, Long mediaId) implements Serializable {
+    record Key(UUID user, ListType listType, Title.Id title) implements Serializable {
     }
 
     @Id
-    private Long userId;
+    @ManyToOne(fetch = FetchType.LAZY)
+    private User user;
     @Id
     @Enumerated(EnumType.STRING)
-    @JdbcTypeCode(SqlTypes.VARCHAR)
     private ListType listType;
     @Id
-    private Long mediaId;
-    private Instant createdAt;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "media_type", referencedColumnName = "media_type")
+    @JoinColumn(name = "tmdb_id", referencedColumnName = "tmdb_id")
+    private Title title;
+    private Instant addedAt;
 
     protected LibraryEntry() {
-    }
-
-    LibraryEntry(Long userId, ListType listType, Long mediaId, Instant createdAt) {
-        this.userId = userId;
-        this.listType = listType;
-        this.mediaId = mediaId;
-        this.createdAt = createdAt;
-    }
-
-    Long getMediaId() {
-        return mediaId;
     }
 }

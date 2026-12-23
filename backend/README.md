@@ -10,7 +10,12 @@ You need Java 25, Docker and a TMDB read token.
 
 ```bash
 cd backend
-cp .env.example .env        # then fill in JWT_SECRET and TMDB_API_TOKEN
+cp .env.example .env
+```
+
+Fill in `JWT_SECRET` and `TMDB_API_TOKEN` in `.env`, then:
+
+```bash
 docker compose -f compose.dev.yaml up -d --wait
 set -a; . ./.env; set +a
 ./mvnw spring-boot:run
@@ -33,6 +38,7 @@ The service answers on `http://localhost:8080/api/v1`; its health is on `/actuat
 | `TRUSTED_PROXIES` | no | Regular expression for the IPs of trusted reverse proxies, default loopback |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | no | First administrator, created at startup if the email is not registered. At least 12 characters |
 | `PLAYBACK_MANIFEST` | no | File listing the titles you hold rights to, see [`playback.example.yaml`](playback.example.yaml) |
+| `MEDIA_DOMAIN` | no | Domain of the storage that holds those files, without `https://`. Empty: the site itself |
 
 ## Tests
 
@@ -61,18 +67,21 @@ least 30 seconds before forcing it to stop.
 
 | Package | Contents |
 | --- | --- |
-| `auth` | Sign-up, login, refresh token rotation, attempt limits |
-| `profile` | User profile |
+| `auth` | Accounts, sessions, refresh token rotation, attempt limits |
+| `profile` | User profile, password change, account deletion |
 | `admin` | User list, restricted to the `admin` role |
 | `catalog` | TMDB client, cache and normalisation |
-| `library` | Favourites, watchlist and progress |
-| `playback` | Authorised files and official trailers |
+| `library` | Favourites, watchlist, positions and "continue watching" |
+| `playback` | Authorised files |
 | `shared` | Errors, security and web configuration |
 
 ## Good to know
 
-- The role is in the access token: removing `admin` from a user takes effect within 15 minutes. An already registered user
-  can only be promoted from the database: `update users set role = 'ADMIN' where email = '…'`.
+- Role and session are read from the database on every request, so changes take effect at once. An already registered user
+  can only be promoted from the database: `update users set role = 'ADMIN' where email = '…'`. To sign someone out
+  everywhere, delete their rows from `sessions`.
+- `ciolaflix.security` logs the decisions about access, with the user id and the `traceId` of the request.
+- Applied migrations are never edited, comments included: Flyway checks them at startup.
 - Writes require the `X-XSRF-TOKEN` header with the value of the `XSRF-TOKEN` cookie, which comes from `GET /auth/csrf`.
 - Operations that answer 204 declare only `application/problem+json`: a client that sends `Accept: application/json` gets
   a 406. Use `*/*`, as `fetch` does, or list both types.

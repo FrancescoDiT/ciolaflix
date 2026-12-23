@@ -1,58 +1,104 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:is(.dark *, .dark));
 @custom-variant touch (@media (hover: none));
+/* Room for a title beside its image: a wide screen, or any that is wider than it is tall. */
+@custom-variant split {
+  @media (width >= 64rem) or ((width >= 30rem) and (orientation: landscape)) {
+    @slot;
+  }
+}
+/* A phone held sideways, or any window as low as that. */
+@custom-variant short (@media (max-height: 500px));
+/* Only a phone held sideways, with room for a title beside its image. */
+@custom-variant sideways (@media (max-height: 500px) and (orientation: landscape) and (30rem <= width < 64rem));
+/* Where the bar at the top has all the navigation: on wide screens, and beside the player on a phone held sideways. */
+@custom-variant no-bottom-bar {
+  @media (width >= 64rem) {
+    @slot;
+  }
+  @media (max-height: 500px) {
+    &:is(:root:has([data-player-screen]), :root:has([data-player-screen]) *) {
+      @slot;
+    }
+  }
+}
+
+/*
+ * Flat colours, each with one job. No gradients anywhere: src/app/flat-colours.test.ts checks it.
+ * These do not change with the theme.
+ */
+@theme {
+  --color-ink: #150e38;
+  --color-plum: #241a57;
+  --color-paper: #f7f5ff;
+  /* Movies. */
+  --color-film: #6b3df5;
+  /* TV shows. */
+  --color-show: #ff5ca8;
+  /* Play. */
+  --color-play: #2fe6f7;
+
+  --font-weight-semibold: 650;
+  --ease-snap: cubic-bezier(0.2, 0.9, 0.3, 1);
+  /* Space between the page and the edges of the screen. */
+  --spacing-gutter: clamp(1rem, 4vw, 3.5rem);
+}
 
 :root {
-  --radius: 0.75rem;
-  --background: oklch(0.985 0.004 265);
-  --foreground: oklch(0.18 0.02 275);
-  --card: oklch(1 0 0);
+  color-scheme: light;
+  --background: var(--color-paper);
+  --foreground: var(--color-ink);
+  --card: #e4ddfb;
   --card-foreground: var(--foreground);
-  --popover: oklch(1 0 0);
+  --popover: var(--color-paper);
   --popover-foreground: var(--foreground);
-  --primary: oklch(0.2 0.03 275);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.94 0.008 265);
+  --primary: var(--color-ink);
+  --primary-foreground: var(--color-paper);
+  --secondary: #e4ddfb;
   --secondary-foreground: var(--foreground);
-  --muted: oklch(0.94 0.008 265);
-  --muted-foreground: oklch(0.44 0.025 270);
-  --accent: oklch(0.92 0.015 270);
+  --muted: #e4ddfb;
+  --muted-foreground: #574c86;
+  --accent: #d3c8f7;
   --accent-foreground: var(--foreground);
-  --destructive: oklch(0.52 0.21 25);
-  --border: oklch(0.18 0.02 275 / 14%);
-  --input: oklch(0.18 0.02 275 / 48%);
-  --ring: oklch(0.55 0.25 302);
-  /* The brand gradient as text: on a light background it needs darker shades to stay readable. */
-  --brand-text-from: var(--color-cyan-700);
-  --brand-text-via: var(--color-purple-700);
-  --brand-text-to: var(--color-pink-700);
+  --destructive: #b3261e;
+  --border: #b7abe3;
+  --input: #6f62ad;
+  --ring: var(--foreground);
+  /* Time already watched: cyan is too light on this background. */
+  --time: #07687a;
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.19 0.006 280);
-  --popover: oklch(0.19 0.006 280);
-  --primary: oklch(0.985 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0.006 280);
-  --muted: oklch(0.235 0.006 280);
-  --muted-foreground: oklch(0.74 0.01 280);
-  --accent: oklch(0.29 0.012 285);
-  --destructive: oklch(0.72 0.18 22);
-  --border: oklch(1 0 0 / 14%);
-  --input: oklch(1 0 0 / 38%);
-  --ring: var(--color-purple-400);
-  --brand-text-from: var(--color-cyan-400);
-  --brand-text-via: var(--color-purple-400);
-  --brand-text-to: var(--color-pink-400);
+  color-scheme: dark;
+  --background: var(--color-ink);
+  --foreground: var(--color-paper);
+  --card: var(--color-plum);
+  --popover: var(--color-plum);
+  --primary: var(--color-paper);
+  --primary-foreground: var(--color-ink);
+  --secondary: var(--color-plum);
+  --muted: var(--color-plum);
+  --muted-foreground: #b9b2de;
+  --accent: #34276f;
+  --destructive: #ff8f85;
+  --border: #4a3d8c;
+  --input: #8f83d6;
+  --time: var(--color-play);
+  /* Declared again because a variable keeps the value it had where it was declared. */
+  --card-foreground: var(--foreground);
+  --popover-foreground: var(--foreground);
+  --secondary-foreground: var(--foreground);
+  --accent-foreground: var(--foreground);
+  --ring: var(--foreground);
 }
 
 @theme inline {
-  --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-big-shoulders), var(--font-figtree), ui-sans-serif, sans-serif;
+  --font-sans: var(--font-instrument-sans-ext), var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-anybody-ext), var(--font-anybody), var(--font-instrument-sans), ui-sans-serif, sans-serif;
+  /* The usual Japanese typeface of Apple devices has no weight above bold. */
+  --font-display-ja: var(--font-anybody-ext), var(--font-anybody), "Hiragino Sans", sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -71,18 +117,37 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --color-time: var(--time);
+  /* Small parts, controls, buttons, panels. */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-2xl: 26px;
+  --radius-art: clamp(12px, 1.4vw, 20px);
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/60;
+    @apply border-border;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 3px;
   }
 
   html {
+    /* Height of the bar at the bottom. The footer continues behind it, and what takes the focus stops above it. */
+    --bottom-bar: calc(4.25rem + env(safe-area-inset-bottom));
+    @variant short {
+      --bottom-bar: calc(3.375rem + env(safe-area-inset-bottom));
+    }
+    @variant no-bottom-bar {
+      --bottom-bar: 0px;
+    }
+    /* Lines of the title of a card. The third tells apart the films of a series, where cards are narrow. */
+    --title-lines: 3;
     scroll-padding-top: 6rem;
     scrollbar-color: var(--input) transparent;
   }
@@ -98,30 +163,145 @@
   }
 }
 
-/* Reserved for the logo, the main title and the primary action. */
-@utility text-brand {
-  background-image: linear-gradient(90deg, var(--brand-text-from), var(--brand-text-via), var(--brand-text-to));
-  background-clip: text;
-  color: transparent;
+/* A solid field for a movie or a TV show. Text, buttons and focus inside it follow the field. */
+@utility field-film {
+  --background: var(--color-film);
+  --foreground: var(--color-paper);
+  --muted: #5731c8;
+  --muted-foreground: var(--color-paper);
+  --secondary: #5731c8;
+  --secondary-foreground: var(--color-paper);
+  --accent: var(--color-ink);
+  --accent-foreground: var(--color-paper);
+  --primary: var(--color-paper);
+  --primary-foreground: var(--color-film);
+  --ring: var(--color-paper);
+  --destructive: var(--color-paper);
+  --time: var(--color-play);
+  background-color: var(--color-film);
+  color: var(--color-paper);
 }
 
-@utility bg-brand {
-  background-image: linear-gradient(90deg, var(--color-cyan-400), var(--color-purple-400), var(--color-pink-400));
+@utility field-show {
+  --background: var(--color-show);
+  --foreground: var(--color-ink);
+  --muted: #fe8cc3;
+  --muted-foreground: var(--color-ink);
+  --secondary: #fe8cc3;
+  --secondary-foreground: var(--color-ink);
+  --accent: var(--color-paper);
+  --accent-foreground: var(--color-ink);
+  --primary: var(--color-ink);
+  --primary-foreground: var(--color-show);
+  --ring: var(--color-ink);
+  --destructive: var(--color-ink);
+  --time: var(--color-ink);
+  background-color: var(--color-show);
+  color: var(--color-ink);
 }
 
-/* Reserved for the navbar and overlaid panels. */
-@utility glass {
-  background-color: color-mix(in oklab, var(--background) 78%, transparent);
-  backdrop-filter: blur(20px) saturate(1.4);
+@utility heading-section {
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 2.6vw, 2.1rem);
+  font-stretch: 115%;
+  font-weight: 800;
+  line-height: 1.1;
+  /* On phones "Serie TV di tendenza" has to fit beside a link. */
+  @media (width < 40rem) {
+    font-stretch: 85%;
+  }
 }
 
-/* Fades at the top and bottom, so a decorative effect has no visible edges. */
-@utility fade-y {
-  mask-image: linear-gradient(to bottom, transparent, black 45%, transparent);
+/*
+ * A word too long for a card breaks with a hyphen, by the rules of the page's language, the one titles are asked for in. Browsers
+ * that cannot leave the ordinary words alone keep breaking anywhere.
+ */
+@utility hyphenate-long-words {
+  @supports (hyphenate-limit-chars: 13) or (-webkit-hyphenate-limit-before: 8) {
+    hyphens: auto;
+    hyphenate-limit-chars: 13 5 4;
+    /* Beside the icon there is room for eleven letters. */
+    @media (width < 22.5rem) {
+      hyphenate-limit-chars: 12 5 4;
+    }
+    -webkit-hyphenate-limit-before: 8;
+    -webkit-hyphenate-limit-after: 4;
+  }
 }
 
 @utility page-gutter {
-  padding-inline: clamp(1rem, 4vw, 3.5rem);
+  padding-inline: var(--spacing-gutter);
+}
+
+/*
+ * A row that scrolls sideways, from one edge of the screen to the other. No snapping and no smooth scrolling: they fight the
+ * finger. The padding above and below leaves room for the focus outline.
+ */
+@utility media-track {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  gap: clamp(0.8rem, 1.5vw, 1.25rem);
+  padding: 12px var(--spacing-gutter) 8px;
+  scroll-padding-inline: var(--spacing-gutter);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-user-select: none;
+  user-select: none;
+  /* Here the cards are at their widest: with three lines almost every row would have an empty one. */
+  @media (width >= 80rem) {
+    --title-lines: 2;
+  }
+
+  & > * {
+    flex: none;
+    width: var(--card-width, clamp(148px, 15.5vw, 212px));
+  }
+
+  &[data-dragging],
+  &[data-dragging] * {
+    cursor: grabbing;
+  }
+}
+
+@utility media-track-wide {
+  --card-width: clamp(236px, 25vw, 344px);
+}
+
+/*
+ * Two flat plates behind an image, in the colour of --plate and in cyan. They slide out with the speed of the row, --speed from
+ * -1 to 1, and when --lift is 1. The list around them must be isolated: they stay under every image of the list.
+ */
+@utility plates {
+  position: relative;
+
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    /* At rest no colour shows around the rounded corners of the image. */
+    inset: 1px;
+    z-index: -1;
+    border-radius: var(--radius-art);
+    transition: transform 0.22s var(--ease-snap);
+  }
+
+  &::before {
+    background: var(--plate);
+    /* Never wider than the gutter, or the last card would make the row longer while it moves. */
+    transform: translate(calc(var(--speed, 0) * min(30px, 4vw) + var(--lift, 0) * 9px), calc(var(--lift, 0) * 9px));
+  }
+
+  &::after {
+    background: var(--color-play);
+    transform: translate(calc(var(--speed, 0) * min(15px, 2vw) + var(--lift, 0) * 4.5px), calc(var(--lift, 0) * 4.5px));
+  }
+
+  [data-moving] &::before,
+  [data-moving] &::after {
+    transition: none;
+  }
 }
 
 /* The only place where CSS animations are turned off. JavaScript effects read the same preference. */

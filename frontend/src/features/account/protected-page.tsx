@@ -2,8 +2,8 @@
 
 import { useTranslations } from "next-intl";
 import { useEffect, type ReactNode } from "react";
-import { ErrorState } from "@/components/feedback/error-state";
-import { GridSkeleton } from "@/components/media/skeletons";
+import { PageErrorState } from "@/components/feedback/error-state";
+import { Skeleton } from "@/components/ui/skeleton";
 import { loginHref } from "@/features/session/safe-next";
 import { useCurrentPath } from "@/features/session/use-current-path";
 import { useSession } from "@/features/session/use-session";
@@ -12,7 +12,7 @@ import type { UserProfile } from "@/lib/api/types";
 
 /** Shows the content only with a session. A guest goes to the login page and then returns here. */
 export function ProtectedPage({ children }: { children: (user: UserProfile) => ReactNode }) {
-  const t = useTranslations("errors");
+  const t = useTranslations("common");
   const session = useSession();
   const router = useRouter();
   const path = useCurrentPath();
@@ -23,12 +23,15 @@ export function ProtectedPage({ children }: { children: (user: UserProfile) => R
   }, [isGuest, router, path]);
 
   if (session.status === "user") return children(session.user);
-  if (session.status === "error") {
-    return <ErrorState title={t("pageTitle")} onRetry={session.retry} className="min-h-[70svh] justify-center pt-28" />;
-  }
+  if (session.status === "error") return <PageErrorState onRetry={session.retry} />;
   return (
-    <div className="page-gutter pt-32">
-      <GridSkeleton />
+    <div className="page-gutter space-y-6 pt-28 sm:pt-32">
+      <p role="status" className="sr-only">
+        {t("loading")}
+      </p>
+      <Skeleton className="h-20 max-w-xl" />
+      <Skeleton className="h-12 max-w-sm" />
+      <Skeleton className="h-72" />
     </div>
   );
 }

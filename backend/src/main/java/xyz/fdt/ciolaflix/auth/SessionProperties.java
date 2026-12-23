@@ -4,9 +4,10 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+/** A session ends after its TTL without use and in any case after its maximum age. */
 @ConfigurationProperties("ciolaflix.session")
-record SessionProperties(String jwtSecret, Duration accessTtl, Duration refreshTtl, Duration rememberTtl,
-        Duration reuseGrace) {
+record SessionProperties(String jwtSecret, Duration accessTtl, Duration refreshTtl, Duration maxAge,
+        Duration rememberTtl, Duration rememberMaxAge, Duration reuseGrace) {
 
     SessionProperties {
         if (jwtSecret == null || jwtSecret.getBytes(StandardCharsets.UTF_8).length < 32) {

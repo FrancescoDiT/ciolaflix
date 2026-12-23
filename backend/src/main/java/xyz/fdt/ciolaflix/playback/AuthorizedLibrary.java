@@ -8,20 +8,21 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.dataformat.yaml.YAMLMapper;
-import xyz.fdt.ciolaflix.api.model.Locale;
 import xyz.fdt.ciolaflix.api.model.MediaType;
 import xyz.fdt.ciolaflix.api.model.PlaybackSource;
 import xyz.fdt.ciolaflix.api.model.PlaybackSource.KindEnum;
 
 /** Files the operator has the right to distribute, listed in a manifest. An invalid manifest stops the startup. */
 @Component
-@Order(1)
-class AuthorizedLibrary implements PlaybackProvider {
+class AuthorizedLibrary {
+
+    /** Season and episode are null for movies and for a TV show as a whole. */
+    record Target(MediaType mediaType, long tmdbId, Integer season, Integer episode) {
+    }
 
     private record Manifest(List<Item> titles) {
     }
@@ -31,8 +32,15 @@ class AuthorizedLibrary implements PlaybackProvider {
     }
 
     private final Map<Target, PlaybackSource> sources = new HashMap<>();
+    /** Put before the addresses that are only a path. Empty means the site itself. */
+    private final String storage;
 
-    AuthorizedLibrary(@Value("${ciolaflix.playback.manifest}") String manifest) {
+    AuthorizedLibrary(@Value("${ciolaflix.playback.manifest}") String manifest,
+            @Value("${ciolaflix.playback.media-domain}") String mediaDomain) {
+        if (!mediaDomain.matches("(?i)([a-z0-9.-]+(:\\d+)?)?")) {
+            throw new IllegalStateException("MEDIA_DOMAIN must be only a domain, such as media.example.org");
+        }
+        storage = mediaDomain.isEmpty() ? "" : "https://" + mediaDomain;
         if (manifest.isBlank()) {
             return;
         }
@@ -50,8 +58,7 @@ class AuthorizedLibrary implements PlaybackProvider {
         }
     }
 
-    @Override
-    public Optional<PlaybackSource> find(Target target, Locale locale) {
+    Optional<PlaybackSource> find(Target target) {
         return Optional.ofNullable(sources.get(target));
     }
 
@@ -79,7 +86,8 @@ class AuthorizedLibrary implements PlaybackProvider {
         }
         require(item.rights() != null && !item.rights().isBlank(), "'rights' is missing");
         require(isAllowed(item.url()), "'url' must be HTTPS or start with a single '/'");
-        PlaybackSource source = new PlaybackSource(kind(item.format()), item.url(), null);
+        PlaybackSource source = new PlaybackSource(kind(item.format()),
+                item.url().startsWith("/") ? storage + item.url() : item.url());
         Target target = new Target(item.mediaType(), item.tmdbId(), item.season(), item.episode());
         require(sources.putIfAbsent(target, source) == null, "is a duplicate");
     }

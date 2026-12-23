@@ -1,31 +1,28 @@
-import { FilmIcon } from "lucide-react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ServerErrorState } from "@/components/feedback/error-state";
-import { LocaleSwitch } from "@/components/layout/locale-switch";
 import { Logo } from "@/components/layout/logo";
 import { PageHeader } from "@/components/layout/page-header";
-import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { MediaCard } from "@/components/media/media-card";
 import { MediaGrid } from "@/components/media/media-grid";
 import { MediaRow } from "@/components/media/media-row";
 import { Pagination } from "@/components/media/pagination";
 import { RatingBadge } from "@/components/media/rating-badge";
 import { GridSkeleton } from "@/components/media/skeletons";
-import SpotlightCard from "@/components/react-bits/spotlight-card";
 import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FormAlert, FormField } from "@/features/account/form-field";
-import { AuroraVeil } from "@/features/catalog/aurora-veil";
+import { Preferences } from "@/features/account/preferences";
 import { TITLES, toSummary } from "@/mocks/data";
 
-const VARIANTS = ["brand", "default", "secondary", "outline", "ghost", "link"] as const;
-const TOKENS = ["bg-background", "bg-card", "bg-secondary", "bg-muted", "bg-accent", "bg-primary", "bg-destructive", "bg-brand"];
+const VARIANTS = ["play", "default", "secondary", "outline", "ghost", "destructive", "link"] as const;
+const TOKENS = ["bg-background", "bg-card", "bg-accent", "bg-primary", "bg-destructive", "bg-time", "bg-film", "bg-show", "bg-play"];
+const FIELDS = ["bg-background", "field-film", "field-show", "dark bg-background text-foreground"];
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="page-gutter space-y-5">
-      <h2 className="font-display text-3xl font-extrabold">{title}</h2>
+      <h2 className="heading-section">{title}</h2>
       {children}
     </section>
   );
@@ -36,12 +33,9 @@ export default function UiPage() {
   const titles = TITLES.map((entry) => toSummary(entry, "it"));
   return (
     <div className="relative isolate space-y-16">
-      <AuroraVeil className="h-96" />
       <PageHeader title="Components" intro="Internal page: change theme and language from the bar at the top.">
         <div className="mt-6 flex items-center gap-4">
           <Logo />
-          <LocaleSwitch />
-          <ThemeToggle />
         </div>
       </PageHeader>
       <Section title="Colours">
@@ -55,15 +49,20 @@ export default function UiPage() {
         </ul>
       </Section>
       <Section title="Buttons">
-        {[false, true].map((disabled) => (
-          <div key={String(disabled)} className="flex flex-wrap gap-3">
-            {VARIANTS.map((variant) => (
-              <Button key={variant} variant={variant} disabled={disabled}>
-                {variant}
-              </Button>
+        {FIELDS.map((field) => (
+          <div key={field} className={`space-y-3 rounded-2xl p-5 ${field}`}>
+            {[false, true].map((disabled) => (
+              <div key={String(disabled)} className="flex flex-wrap gap-3">
+                {VARIANTS.map((variant) => (
+                  <Button key={variant} variant={variant} disabled={disabled}>
+                    {variant}
+                  </Button>
+                ))}
+              </div>
             ))}
           </div>
         ))}
+        <Progress value={40} aria-label="Progress" className="max-w-60" />
       </Section>
       <Section title="Forms">
         <div className="grid max-w-3xl gap-5 sm:grid-cols-2">
@@ -83,22 +82,14 @@ export default function UiPage() {
         <FormAlert message="Error for the whole form." />
       </Section>
       <Section title="Panels">
-        <Tabs defaultValue="a">
-          <TabsList>
-            <TabsTrigger value="a">First</TabsTrigger>
-            <TabsTrigger value="b">Second</TabsTrigger>
-          </TabsList>
-          <TabsContent value="a">
-            <SpotlightCard className="p-6">
-              Panel with a light <RatingBadge value={8.4} />
-            </SpotlightCard>
-          </TabsContent>
-          <TabsContent value="b">Second tab</TabsContent>
-        </Tabs>
+        <Preferences />
+        <div className="rounded-2xl bg-card p-6">
+          Panel <RatingBadge value={8.4} />
+        </div>
       </Section>
       <MediaRow title="MediaRow" seeAllHref="/movies">
         {titles.map((media) => (
-          <MediaCard key={`${media.mediaType}-${media.tmdbId}`} media={media} progress={40} />
+          <MediaCard key={`${media.mediaType}-${media.tmdbId}`} media={media} />
         ))}
       </MediaRow>
       <Section title="MediaGrid">
@@ -111,8 +102,9 @@ export default function UiPage() {
       </Section>
       <Section title="States">
         <GridSkeleton />
-        <EmptyState icon={FilmIcon} title="EmptyState" text="No content." />
+        <EmptyState figure="heart" title="EmptyState" text="No content." action={<Button>Action</Button>} />
         <ServerErrorState />
+        <ServerErrorState isMain />
       </Section>
     </div>
   );

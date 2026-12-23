@@ -1,21 +1,29 @@
 "use client";
 
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useLocale } from "next-intl";
-import { toast } from "sonner";
-import { csrf, useSession } from "@/features/session/use-session";
-import { api } from "@/lib/api/browser";
+import { useSession } from "@/features/session/use-session";
+import { api, csrf } from "@/lib/api/browser";
 import { ApiError, unwrap } from "@/lib/api/errors";
 import type { MediaKey, SaveProgressRequest } from "@/lib/api/types";
 import { queryKeys } from "@/lib/query-keys";
-import { useErrorMessage } from "@/lib/use-error-message";
+import { useWithoutRemoved } from "./removed-progress";
+
+let lastSave: Promise<unknown> = Promise.resolve();
+
+/** A position asked for while one is being saved could be the previous one. */
+export const lastSaveSettled = () => lastSave;
+
+/** "always" is for those who cannot use a position already in memory, not even a recent one. */
+export type RefetchOnMount = true | "always";
 
 /** Progress of a title. `data` is null for anyone who has never started watching it. */
-export function useProgress(key: MediaKey) {
+export function useProgress(key: MediaKey, refetchOnMount: RefetchOnMount = true) {
   const session = useSession();
   return useQuery({
     queryKey: queryKeys.progress(key),
     queryFn: async () => {
+      await lastSaveSettled();
       try {
         return await unwrap(
           api.GET("/me/progress/{mediaType}/{tmdbId}", {
@@ -28,6 +36,7 @@ export function useProgress(key: MediaKey) {
       }
     },
     enabled: session.status === "user",
+    refetchOnMount,
   });
 }
 
@@ -37,6 +46,7 @@ export function useProgressList(page: number) {
   return useQuery({
     queryKey: queryKeys.progressList(locale, page),
     queryFn: () => unwrap(api.GET("/me/progress", { params: { query: { locale, page } } })),
+    select: useWithoutRemoved(),
     enabled: session.status === "user",
     placeholderData: keepPreviousData,
   });
@@ -44,29 +54,13 @@ export function useProgressList(page: number) {
 
 /** `keepalive` lets the request complete even if the page is closing. */
 export function saveProgress(key: MediaKey, body: SaveProgressRequest): Promise<unknown> {
-  return unwrap(
+  const save = unwrap(
     api.PUT("/me/progress/{mediaType}/{tmdbId}", {
       params: { path: { mediaType: key.mediaType, tmdbId: key.tmdbId }, ...csrf },
       body,
       keepalive: true,
     }),
   );
-}
-
-export function useRemoveProgress() {
-  const queryClient = useQueryClient();
-  const errorMessage = useErrorMessage();
-  return useMutation({
-    mutationFn: (key: MediaKey) =>
-      unwrap(
-        api.DELETE("/me/progress/{mediaType}/{tmdbId}", {
-          params: { path: { mediaType: key.mediaType, tmdbId: key.tmdbId }, ...csrf },
-        }),
-      ),
-    onSuccess: (_data, key) => {
-      queryClient.setQueryData(queryKeys.progress(key), null);
-      return queryClient.invalidateQueries({ queryKey: queryKeys.progressLists });
-    },
-    onError: (error) => toast.error(errorMessage(error)),
-  });
+  lastSave = save.catch(() => undefined);
+  return save;
 }

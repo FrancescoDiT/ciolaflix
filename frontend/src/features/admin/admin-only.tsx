@@ -1,9 +1,8 @@
 "use client";
 
-import { LockIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
-import { EmptyState } from "@/components/feedback/empty-state";
+import { PageMessage } from "@/components/feedback/page-message";
 import { Button } from "@/components/ui/button";
 import { ProtectedPage } from "@/features/account/protected-page";
 import { Link } from "@/i18n/navigation";
@@ -11,13 +10,12 @@ import { Link } from "@/i18n/navigation";
 export function Forbidden() {
   const t = useTranslations();
   return (
-    <EmptyState
-      icon={LockIcon}
+    <PageMessage
+      figure="lock"
       title={t("admin.forbiddenTitle")}
       text={t("admin.forbiddenText")}
-      className="min-h-[70svh] justify-center pt-28"
       action={
-        <Button asChild variant="outline">
+        <Button asChild>
           <Link href="/">{t("common.backHome")}</Link>
         </Button>
       }

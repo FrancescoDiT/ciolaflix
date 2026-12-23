@@ -10,3 +10,6 @@ export const api = createClient<paths>({
   credentials: "same-origin",
   fetch: sessionFetch,
 });
+
+/** The contract requires the header, but sessionFetch writes its value when sending. */
+export const csrf = { header: { "X-XSRF-TOKEN": "" } };

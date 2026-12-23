@@ -3,6 +3,7 @@ package xyz.fdt.ciolaflix.shared;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.mockito.Mockito.doThrow;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -20,8 +21,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -37,6 +40,9 @@ import xyz.fdt.ciolaflix.support.IntegrationTest;
 class ErrorsAndSecurityTest extends IntegrationTest {
 
     private static final String BASE = "/api/v1/catalog/probe";
+
+    @MockitoSpyBean
+    AccessTokenVerifier verifier;
 
     @ParameterizedTest
     @CsvSource({
@@ -73,6 +79,15 @@ class ErrorsAndSecurityTest extends IntegrationTest {
     void unsupportedMethodKeepsItsStatus() throws Exception {
         problem(mvc.perform(put(BASE + "/number").with(user("u")).cookie(csrfCookie()).header("X-XSRF-TOKEN", token())),
                 405, "VALIDATION_FAILED");
+    }
+
+    @Test
+    void publicRoutesDoNotNeedTheDatabaseAndTheOthersReportItsFailures() throws Exception {
+        doThrow(new DataAccessResourceFailureException("jdbc:secret")).when(verifier).verify("token");
+        Cookie access = new Cookie(CurrentUser.ACCESS_COOKIE, "token");
+        mvc.perform(get(BASE + "/ok").cookie(access)).andExpect(status().isOk());
+        problem(mvc.perform(get("/api/v1/me").cookie(access)), 500, "INTERNAL")
+                .andExpect(content().string(not(containsString("jdbc:secret"))));
     }
 
     @Test

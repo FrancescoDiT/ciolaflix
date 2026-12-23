@@ -1,4 +1,6 @@
+/** Limits from the contract. */
 export const MAX_PAGE = 500;
+export const MAX_QUERY_LENGTH = 100;
 
 type SearchParam = string | string[] | undefined;
 

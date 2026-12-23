@@ -3,10 +3,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
-import { Button } from "@/components/ui/button";
 import { useSignup } from "@/features/session/use-session";
 import { ApiError } from "@/lib/api/errors";
 import { useErrorMessage } from "@/lib/use-error-message";
+import { ActionButton } from "./action-button";
 import { FormAlert, FormField } from "./form-field";
 import { signupSchema, type SignupValues } from "./schemas";
 import { useServerErrors } from "./use-server-errors";
@@ -49,9 +49,9 @@ export function SignupForm() {
         error={errors.password?.message}
         {...form.register("password")}
       />
-      <Button type="submit" variant="brand" size="lg" className="w-full" disabled={signup.isPending}>
+      <ActionButton type="submit" className="w-full" isOff={signup.isPending}>
         {t("signupSubmit")}
-      </Button>
+      </ActionButton>
     </form>
   );
 }

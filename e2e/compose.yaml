@@ -11,6 +11,15 @@ services:
     volumes: ["media:/media"]
     network_mode: none
 
+  # The separate platform for the videos, used in the second run
+  storage:
+    image: caddy:2-alpine
+    configs: [{ source: storage, target: /etc/caddy/Caddyfile }]
+    volumes: ["media:/srv/media:ro"]
+    networks: { web: { aliases: [media.example.org] } }
+    depends_on:
+      fixtures: { condition: service_completed_successfully }
+
   backend:
     environment:
       TMDB_API_URL: http://tmdb:4000
@@ -32,4 +41,14 @@ services:
       BASE_URL: http://proxy:8088
       ADMIN_EMAIL: ${ADMIN_EMAIL}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      MEDIA_DOMAIN: ${MEDIA_DOMAIN:-}
     networks: [web]
+
+configs:
+  storage:
+    content: |
+      media.example.org {
+        tls internal
+        root * /srv
+        file_server
+      }

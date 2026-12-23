@@ -1,5 +1,4 @@
-import type { Progress } from "@/lib/api/types";
-import type { EpisodeRef } from "./use-progress-saver";
+import type { EpisodeRef, Progress } from "@/lib/api/types";
 
 const MIN_SECONDS = 5;
 const FINISHED_RATIO = 0.95;

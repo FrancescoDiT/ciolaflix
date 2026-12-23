@@ -2,6 +2,8 @@ import { http, HttpResponse } from "msw/http";
 import type {
   AdminUser,
   AppLocale,
+  ChangePasswordRequest,
+  DeleteAccountRequest,
   ErrorCode,
   FieldError,
   LibraryStatus,
@@ -23,7 +25,23 @@ import type {
   UserProfile,
 } from "@/lib/api/types";
 import { ADMIN_EMAIL, ADMIN_PASSWORD, DEMO_EMAIL, DEMO_PASSWORD } from "./accounts";
-import { CAST, findTitle, MOCK_USERS, mockEpisodes, mockGenres, type MockTitle, SEASONS, TITLES, toSummary } from "./data";
+import {
+  CAST,
+  findTitle,
+  MOCK_USERS,
+  mockEpisodes,
+  mockGenres,
+  type MockTitle,
+  mockUserId,
+  SEASONS,
+  TITLES,
+  toSummary,
+} from "./data";
+
+/** One per movie or episode, most recent first. */
+type Position = Omit<Progress, "status">;
+
+type Session = { id: number; accountId: string };
 
 type Account = {
   profile: UserProfile;
@@ -31,18 +49,23 @@ type Account = {
   createdAt: string;
   favorites: MediaKey[];
   watchlist: MediaKey[];
-  progress: Progress[];
+  positions: Position[];
+  /** Titles removed from "continue watching": they come back at the next save. */
+  removed: MediaKey[];
 };
 
-export type MockState = {
+type MockState = {
   accounts: Account[];
-  access: Map<string, number>;
-  refresh: Map<string, number>;
+  access: Map<string, Session>;
+  refresh: Map<string, Session>;
   counter: number;
 };
 
+const TITLES_PER_PAGE = 20;
 const USERS_PER_PAGE = 20;
 const TOTAL_PAGES = 3;
+const FINISHED_RATIO = 0.95;
+const MAX_DURATION_SECONDS = 86_400;
 const API = "*/api/v1";
 
 export function createMockState(): MockState {
@@ -54,10 +77,11 @@ export function createMockState(): MockState {
       {
         password: DEMO_PASSWORD,
         createdAt: "2026-12-01T10:00:00Z",
-        profile: { id: 1, email: DEMO_EMAIL, firstName: "Demo", lastName: "User", preferredLocale: "it", role: "user" },
+        profile: { id: mockUserId(1), email: DEMO_EMAIL, firstName: "Demo", lastName: "User", preferredLocale: "it", role: "user" },
         favorites: [{ mediaType: "movie", tmdbId: 27205 }],
         watchlist: [{ mediaType: "tv", tmdbId: 1396 }],
-        progress: [
+        removed: [],
+        positions: [
           {
             mediaType: "movie", tmdbId: 27205, positionSeconds: 12, durationSeconds: 30,
             seasonNumber: null, episodeNumber: null, updatedAt: "2026-12-20T20:00:00Z",
@@ -71,10 +95,11 @@ export function createMockState(): MockState {
       {
         password: ADMIN_PASSWORD,
         createdAt: "2026-12-02T10:00:00Z",
-        profile: { id: 2, email: ADMIN_EMAIL, firstName: "Admin", lastName: "User", preferredLocale: "it", role: "admin" },
+        profile: { id: mockUserId(2), email: ADMIN_EMAIL, firstName: "Admin", lastName: "User", preferredLocale: "it", role: "admin" },
         favorites: [],
         watchlist: [],
-        progress: [],
+        positions: [],
+        removed: [],
       },
     ],
   };
@@ -123,18 +148,46 @@ function mediaPage(entries: MockTitle[], url: URL, offset = 0, totalPages = TOTA
   const page = pageOf(url);
   const pages = entries.length ? totalPages : 0;
   return {
-    items: page <= pages ? rotate(entries, page - 1 + offset).map((entry) => toSummary(entry, localeOf(url))) : [],
+    items: page <= pages ? rotate(entries, page - 1 + offset).slice(0, TITLES_PER_PAGE).map((entry) => toSummary(entry, localeOf(url))) : [],
     page,
     totalPages: pages,
     totalItems: entries.length * pages,
   };
 }
 
+const hasFinished = (position: Position) => position.positionSeconds >= position.durationSeconds * FINISHED_RATIO;
+
+const withStatus = (position: Position): Progress => ({ ...position, status: hasFinished(position) ? "finished" : "watching" });
+
+/** The first aired episode after this one, across seasons. */
+function nextEpisode({ tmdbId, seasonNumber, episodeNumber }: Position) {
+  const today = new Date().toISOString().slice(0, 10);
+  return SEASONS.en
+    .flatMap((season) => mockEpisodes("en", season.seasonNumber, tmdbId))
+    .find(
+      (episode) =>
+        episode.airDate !== null &&
+        episode.airDate <= today &&
+        (episode.seasonNumber > Number(seasonNumber) ||
+          (episode.seasonNumber === seasonNumber && episode.episodeNumber > Number(episodeNumber))),
+    );
+}
+
+/** What to play for a title. For a TV show with a finished episode it is the next one, if it has aired. */
+function toResume(positions: Position[], key: MediaKey): Progress | undefined {
+  const latest = positions.find((position) => isSame(position, key));
+  if (!latest) return undefined;
+  const next = key.mediaType === "tv" && hasFinished(latest) ? nextEpisode(latest) : undefined;
+  if (!next) return withStatus(latest);
+  const { seasonNumber, episodeNumber } = next;
+  return { ...latest, status: "next_up", positionSeconds: 0, durationSeconds: 0, seasonNumber, episodeNumber };
+}
+
 /** The same mock serves the tests and, through src/mocks/server.ts, development without a backend. */
 export function createHandlers(state: MockState = createMockState()) {
   const accountOf = (request: Request): Account | undefined => {
-    const id = state.access.get(cookieOf(request, "ciolaflix_access") ?? "");
-    return state.accounts.find((account) => account.profile.id === id);
+    const session = state.access.get(cookieOf(request, "ciolaflix_access") ?? "");
+    return state.accounts.find((account) => account.profile.id === session?.accountId);
   };
 
   const csrfRejected = (request: Request) => {
@@ -142,15 +195,30 @@ export function createHandlers(state: MockState = createMockState()) {
     return !cookie || cookie !== request.headers.get("X-XSRF-TOKEN");
   };
 
-  const sessionHeaders = (accountId: number) => {
+  const sessionHeaders = (accountId: string, id = state.counter++) => {
     const access = `access-${state.counter++}`;
     const refresh = `refresh-${state.counter++}`;
-    state.access.set(access, accountId);
-    state.refresh.set(refresh, accountId);
+    state.access.set(access, { id, accountId });
+    state.refresh.set(refresh, { id, accountId });
     const headers = new Headers();
     headers.append("Set-Cookie", `ciolaflix_access=${access}; Path=/; HttpOnly; SameSite=Lax`);
     headers.append("Set-Cookie", `ciolaflix_refresh=${refresh}; Path=/api/v1/auth; HttpOnly; SameSite=Lax`);
     return headers;
+  };
+
+  const expiredHeaders = () => {
+    const headers = new Headers();
+    headers.append("Set-Cookie", "ciolaflix_access=; Path=/; Max-Age=0");
+    headers.append("Set-Cookie", "ciolaflix_refresh=; Path=/api/v1/auth; Max-Age=0");
+    return headers;
+  };
+
+  const closeSessions = (accountId: string, exceptId?: number) => {
+    for (const tokens of [state.access, state.refresh]) {
+      for (const [token, session] of tokens) {
+        if (session.accountId === accountId && session.id !== exceptId) tokens.delete(token);
+      }
+    }
   };
 
   type Info = { request: Request; params: Record<string, string | readonly string[] | undefined> };
@@ -214,7 +282,7 @@ export function createHandlers(state: MockState = createMockState()) {
         return problem("EMAIL_TAKEN");
       }
       const profile: UserProfile = {
-        id: state.accounts.length + 1,
+        id: mockUserId(state.accounts.length + 1),
         email: body.email.toLowerCase(),
         firstName: body.firstName,
         lastName: body.lastName,
@@ -227,7 +295,8 @@ export function createHandlers(state: MockState = createMockState()) {
         createdAt: new Date().toISOString(),
         favorites: [],
         watchlist: [],
-        progress: [],
+        positions: [],
+        removed: [],
       });
       return HttpResponse.json(profile, { status: 201, headers: sessionHeaders(profile.id) });
     }),
@@ -244,19 +313,16 @@ export function createHandlers(state: MockState = createMockState()) {
     http.post(`${API}/auth/refresh`, ({ request }) => {
       if (csrfRejected(request)) return problem("CSRF_INVALID");
       const token = cookieOf(request, "ciolaflix_refresh") ?? "";
-      const accountId = state.refresh.get(token);
-      if (accountId === undefined) return problem("UNAUTHENTICATED");
+      const session = state.refresh.get(token);
+      if (!session) return problem("UNAUTHENTICATED");
       state.refresh.delete(token);
-      return noContent(sessionHeaders(accountId));
+      return noContent(sessionHeaders(session.accountId, session.id));
     }),
     http.post(`${API}/auth/logout`, ({ request }) => {
       if (csrfRejected(request)) return problem("CSRF_INVALID");
       state.access.delete(cookieOf(request, "ciolaflix_access") ?? "");
       state.refresh.delete(cookieOf(request, "ciolaflix_refresh") ?? "");
-      const headers = new Headers();
-      headers.append("Set-Cookie", "ciolaflix_access=; Path=/; Max-Age=0");
-      headers.append("Set-Cookie", "ciolaflix_refresh=; Path=/api/v1/auth; Max-Age=0");
-      return noContent(headers);
+      return noContent(expiredHeaders());
     }),
 
     http.get(`${API}/me`, forUser((account) => HttpResponse.json(account.profile))),
@@ -265,6 +331,35 @@ export function createHandlers(state: MockState = createMockState()) {
       forUser(async (account, { request }) => {
         Object.assign(account.profile, (await request.json()) as UpdateProfileRequest);
         return HttpResponse.json(account.profile);
+      }),
+    ),
+
+    http.put(
+      `${API}/me/password`,
+      forUser(async (account, { request }) => {
+        const body = (await request.json()) as ChangePasswordRequest;
+        if (body.currentPassword !== account.password) return problem("BAD_CREDENTIALS");
+        account.password = body.newPassword;
+        closeSessions(account.profile.id);
+        return noContent(sessionHeaders(account.profile.id));
+      }),
+    ),
+    http.delete(
+      `${API}/me/sessions/others`,
+      forUser((account, { request }) => {
+        closeSessions(account.profile.id, state.access.get(cookieOf(request, "ciolaflix_access") ?? "")?.id);
+        return noContent();
+      }),
+    ),
+    http.post(
+      `${API}/me/deletion`,
+      forUser(async (account, { request }) => {
+        if (account.profile.role === "admin") return problem("FORBIDDEN");
+        const body = (await request.json()) as DeleteAccountRequest;
+        if (body.password !== account.password) return problem("BAD_CREDENTIALS");
+        closeSessions(account.profile.id);
+        state.accounts = state.accounts.filter((other) => other !== account);
+        return noContent(expiredHeaders());
       }),
     ),
 
@@ -323,6 +418,8 @@ export function createHandlers(state: MockState = createMockState()) {
         creators: entry.people,
         cast: CAST,
         seasons: SEASONS[locale],
+        numberOfSeasons: SEASONS.en.filter(({ seasonNumber }) => seasonNumber > 0).length,
+        numberOfEpisodes: SEASONS.en.reduce((total, season) => total + (season.seasonNumber > 0 ? season.episodeCount : 0), 0),
         similar: byType("tv").filter((other) => other !== entry).map((other) => toSummary(other, locale)),
       };
       return HttpResponse.json(body);
@@ -334,7 +431,7 @@ export function createHandlers(state: MockState = createMockState()) {
       const body: SeasonDetail = {
         seasonNumber: season.seasonNumber,
         name: season.name,
-        episodes: mockEpisodes(locale, season.seasonNumber),
+        episodes: mockEpisodes(locale, season.seasonNumber, Number(params.tmdbId)),
       };
       return HttpResponse.json(body);
     }),
@@ -348,10 +445,11 @@ export function createHandlers(state: MockState = createMockState()) {
     http.get(
       `${API}/me/progress`,
       forUser((account, _info, url) => {
-        const items = account.progress.flatMap((progress) => {
-          const entry = findTitle(progress.mediaType, progress.tmdbId);
-          return entry ? [{ media: toSummary(entry, localeOf(url)), progress }] : [];
-        });
+        const items = TITLES.flatMap((entry) => {
+          const progress = toResume(account.positions, entry);
+          const isListed = progress && progress.status !== "finished" && !account.removed.some((key) => isSame(key, entry));
+          return isListed ? [{ media: toSummary(entry, localeOf(url)), progress }] : [];
+        }).sort((a, b) => b.progress.updatedAt.localeCompare(a.progress.updatedAt));
         const page: ProgressPage = {
           items: pageOf(url) === 1 ? items : [],
           page: pageOf(url),
@@ -362,9 +460,21 @@ export function createHandlers(state: MockState = createMockState()) {
       }),
     ),
     http.get(
+      `${API}/me/progress/tv/:tmdbId/episodes`,
+      forUser((account, { params }) => {
+        const episodes = account.positions
+          .filter((position) => isSame(position, { mediaType: "tv", tmdbId: Number(params.tmdbId) }))
+          .sort(
+            (a, b) =>
+              Number(a.seasonNumber) - Number(b.seasonNumber) || Number(a.episodeNumber) - Number(b.episodeNumber),
+          );
+        return HttpResponse.json(episodes.map(withStatus));
+      }),
+    ),
+    http.get(
       `${API}/me/progress/:mediaType/:tmdbId`,
       forUser((account, { params }) => {
-        const progress = account.progress.find((entry) => isSame(entry, keyOf(params)));
+        const progress = toResume(account.positions, keyOf(params));
         return progress ? HttpResponse.json(progress) : problem("NOT_FOUND");
       }),
     ),
@@ -375,22 +485,37 @@ export function createHandlers(state: MockState = createMockState()) {
         const body = (await request.json()) as SaveProgressRequest;
         const hasEpisode = body.seasonNumber !== undefined && body.episodeNumber !== undefined;
         if (hasEpisode !== (key.mediaType === "tv")) return problem("INVALID_EPISODE");
-        const progress: Progress = {
+        if (body.durationSeconds > MAX_DURATION_SECONDS) return problem("VALIDATION_FAILED");
+        const exists =
+          findTitle(key.mediaType, key.tmdbId) &&
+          (!hasEpisode ||
+            mockEpisodes("en", body.seasonNumber ?? 0, key.tmdbId).some(({ episodeNumber }) => episodeNumber === body.episodeNumber));
+        if (!exists) return problem("NOT_FOUND");
+        const position: Position = {
           ...key,
-          positionSeconds: body.positionSeconds,
+          positionSeconds: Math.min(body.positionSeconds, body.durationSeconds),
           durationSeconds: body.durationSeconds,
           seasonNumber: body.seasonNumber ?? null,
           episodeNumber: body.episodeNumber ?? null,
           updatedAt: new Date().toISOString(),
         };
-        account.progress = [progress, ...account.progress.filter((entry) => !isSame(entry, key))];
+        account.positions = [
+          position,
+          ...account.positions.filter(
+            (entry) =>
+              !isSame(entry, key) ||
+              entry.seasonNumber !== position.seasonNumber ||
+              entry.episodeNumber !== position.episodeNumber,
+          ),
+        ];
+        account.removed = account.removed.filter((entry) => !isSame(entry, key));
         return noContent();
       }),
     ),
     http.delete(
       `${API}/me/progress/:mediaType/:tmdbId`,
       forUser((account, { params }) => {
-        account.progress = account.progress.filter((entry) => !isSame(entry, keyOf(params)));
+        account.removed = [...account.removed, keyOf(params)];
         return noContent();
       }),
     ),
@@ -418,12 +543,11 @@ export function createHandlers(state: MockState = createMockState()) {
     http.get(`${API}/playback/:mediaType/:tmdbId`, ({ request, params }) => {
       const url = new URL(request.url);
       const id = Number(params.tmdbId);
-      const hasFile = id === 27205 || (id === 1396 && url.searchParams.get("seasonNumber") === "1");
+      // One movie, a show with only its first season, and one with all of them.
+      const hasFile = id === 27205 || id === 1399 || (id === 1396 && url.searchParams.get("seasonNumber") === "1");
       const body: PlaybackSource = hasFile
-        ? { kind: "mp4", url: "/api/v1/mock-media/sample", youtubeKey: null }
-        : id === 550 || id === 999001
-          ? { kind: "none", url: null, youtubeKey: null }
-          : { kind: "youtube_trailer", url: null, youtubeKey: "vKQi3bBA1y8" };
+        ? { kind: "mp4", url: "/api/v1/mock-media/sample" }
+        : { kind: "none", url: null };
       return HttpResponse.json(body);
     }),
   ];

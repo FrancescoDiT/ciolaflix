@@ -3,7 +3,7 @@ import { vi } from "vitest";
 import { DEMO_EMAIL } from "@/mocks/accounts";
 import { createHandlers, createMockState } from "@/mocks/handlers";
 
-export type SentRequest = { method: string; path: string; headers: Headers; body: string; keepalive: boolean };
+type SentRequest = { method: string; path: string; headers: Headers; body: string; keepalive: boolean };
 
 /**
  * Replaces the network with the mock and treats cookies like a browser: HttpOnly ones stay out of
@@ -17,8 +17,9 @@ export function mockApi({ signedIn = false, as = DEMO_EMAIL }: { signedIn?: bool
 
   if (signedIn) {
     const account = state.accounts.find(({ profile }) => profile.email === as);
-    state.access.set("access-test", account?.profile.id ?? 0);
-    state.refresh.set("refresh-test", account?.profile.id ?? 0);
+    const session = { id: 0, accountId: account?.profile.id ?? "" };
+    state.access.set("access-test", session);
+    state.refresh.set("refresh-test", session);
     httpOnly.set("ciolaflix_access", "access-test");
     httpOnly.set("ciolaflix_refresh", "refresh-test");
   }

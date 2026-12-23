@@ -1,33 +1,27 @@
-import Image from "next/image";
-import { useTranslations } from "next-intl";
-import { Link } from "@/i18n/navigation";
-import { Logo } from "./logo";
+"use client";
 
-export function Footer() {
+import { useTranslations } from "next-intl";
+import { Logo } from "./logo";
+import { useIsAuthPage } from "./use-is-auth-page";
+
+/** The year comes from the server, so the browser's clock cannot give a different one. */
+export function Footer({ year }: { year: number }) {
   const t = useTranslations("footer");
-  const tNav = useTranslations("nav");
+  const isAuthPage = useIsAuthPage();
+  if (isAuthPage) return null;
   return (
-    <footer className="page-gutter mt-20 border-t py-10">
-      <div className="flex flex-wrap items-start justify-between gap-8">
-        <div className="space-y-4">
-          <Logo className="text-2xl" />
-          <nav aria-label={t("sections")}>
-            <ul className="flex flex-wrap gap-x-5 text-sm">
-              {(["movies", "tv"] as const).map((section) => (
-                <li key={section}>
-                  <Link href={`/${section}`} className="inline-block py-2 text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
-                    {tNav(section)}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
+    <footer className="mt-20 border-t bg-card pb-(--bottom-bar)">
+      <div className="page-gutter mx-auto max-w-7xl py-[clamp(2rem,4vw,3rem)] text-[0.95rem] text-muted-foreground">
+        <div className="mx-auto mb-8 max-w-2xl text-center">
+          <p className="text-foreground">
+            <Logo className="text-2xl" />{" "}
+            <small className="font-display text-[0.8rem] font-extrabold text-time font-stretch-[115%]">2.0</small>
+          </p>
+          <p className="mt-4 text-balance">{t("tagline")}</p>
         </div>
-        <div className="max-w-sm space-y-3">
-          <a href="https://www.themoviedb.org" target="_blank" rel="noreferrer" className="inline-block py-2">
-            <Image src="/tmdb.svg" alt={t("tmdbLogo")} width={154} height={20} unoptimized />
-          </a>
-          <p className="text-sm text-muted-foreground">{t("tmdb")}</p>
+        <div className="flex flex-wrap justify-between gap-x-8 gap-y-4 border-t pt-6 max-lg:flex-col max-lg:items-center max-lg:text-center">
+          <p>{t("rights", { year })}</p>
+          <p lang="en">{t("madeBy")}</p>
         </div>
       </div>
     </footer>

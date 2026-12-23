@@ -1,5 +1,6 @@
 #!/bin/sh
-# Starts the full system in a separate Compose project, runs the suite twice and cleans up.
+# Starts the full system in a separate Compose project, runs the suite with the videos on the site and then on a separate
+# platform, and cleans up.
 # Only Docker is needed. The report ends up in e2e/playwright-report.
 set -eu
 cd "$(dirname "$0")/.."
@@ -29,9 +30,10 @@ trap cleanup EXIT
 trap 'exit 130' INT TERM
 
 compose --profile tests build
-compose up --wait proxy
-for attempt in 1 2; do
-    echo "Run $attempt of 2"
+for domain in "" media.example.org; do
+    echo "Videos on ${domain:-the site}"
+    export MEDIA_DOMAIN="$domain"
+    compose up --wait proxy storage
     docker rm -f "$project-tests" >/dev/null 2>&1 || true
     compose run --no-deps --name "$project-tests" tests
 done

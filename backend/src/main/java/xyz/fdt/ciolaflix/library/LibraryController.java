@@ -1,5 +1,7 @@
 package xyz.fdt.ciolaflix.library;
 
+import java.util.List;
+import java.util.UUID;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 import xyz.fdt.ciolaflix.api.LibraryApi;
@@ -10,6 +12,7 @@ import xyz.fdt.ciolaflix.api.model.MediaType;
 import xyz.fdt.ciolaflix.api.model.Progress;
 import xyz.fdt.ciolaflix.api.model.ProgressPage;
 import xyz.fdt.ciolaflix.api.model.SaveProgressRequest;
+import xyz.fdt.ciolaflix.auth.AttemptLimiter;
 import xyz.fdt.ciolaflix.shared.CurrentUser;
 
 @RestController
@@ -17,10 +20,12 @@ class LibraryController implements LibraryApi {
 
     private final LibraryService library;
     private final ProgressService progress;
+    private final AttemptLimiter limiter;
 
-    LibraryController(LibraryService library, ProgressService progress) {
+    LibraryController(LibraryService library, ProgressService progress, AttemptLimiter limiter) {
         this.library = library;
         this.progress = progress;
+        this.limiter = limiter;
     }
 
     @Override
@@ -70,7 +75,9 @@ class LibraryController implements LibraryApi {
 
     @Override
     public ResponseEntity<Void> saveProgress(MediaType mediaType, Long tmdbId, String csrf, SaveProgressRequest body) {
-        progress.save(CurrentUser.requireId(), mediaType, tmdbId, body);
+        UUID userId = CurrentUser.requireId();
+        limiter.beforeSavingProgress(userId);
+        progress.save(userId, mediaType, tmdbId, body);
         return ResponseEntity.noContent().build();
     }
 
@@ -78,6 +85,11 @@ class LibraryController implements LibraryApi {
     public ResponseEntity<Void> deleteProgress(MediaType mediaType, Long tmdbId, String csrf) {
         progress.remove(CurrentUser.requireId(), mediaType, tmdbId);
         return ResponseEntity.noContent().build();
+    }
+
+    @Override
+    public ResponseEntity<List<Progress>> getEpisodesProgress(Long tmdbId) {
+        return ResponseEntity.ok(progress.episodes(CurrentUser.requireId(), tmdbId));
     }
 
     private ResponseEntity<Void> add(ListType list, MediaType type, long tmdbId) {

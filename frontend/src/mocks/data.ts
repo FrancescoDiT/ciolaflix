@@ -16,27 +16,52 @@ export type MockTitle = {
   runtimeMinutes: number | null;
 };
 
-const GENRE_NAMES: Record<MediaType, Record<number, Localized>> = {
-  movie: {
-    28: { it: "Azione", en: "Action" },
-    12: { it: "Avventura", en: "Adventure" },
-    80: { it: "Crime", en: "Crime" },
-    18: { it: "Dramma", en: "Drama" },
-    14: { it: "Fantasy", en: "Fantasy" },
-    878: { it: "Fantascienza", en: "Science Fiction" },
-    53: { it: "Thriller", en: "Thriller" },
-  },
-  tv: {
-    10765: { it: "Sci-Fi e Fantasy", en: "Sci-Fi & Fantasy" },
-    18: { it: "Dramma", en: "Drama" },
-    9648: { it: "Mistero", en: "Mystery" },
-    80: { it: "Crime", en: "Crime" },
-  },
+/** As TMDB sends them, in its own order. The site shows its own names: the ones here are not always the same. */
+const GENRE_NAMES: Record<MediaType, [id: number, name: Localized][]> = {
+  movie: [
+    [28, { it: "Azione", en: "Action" }],
+    [12, { it: "Avventura", en: "Adventure" }],
+    [16, { it: "Animazione", en: "Animation" }],
+    [35, { it: "Commedia", en: "Comedy" }],
+    [80, { it: "Crime", en: "Crime" }],
+    [99, { it: "Documentario", en: "Documentary" }],
+    [18, { it: "Dramma", en: "Drama" }],
+    [10751, { it: "Famiglia", en: "Family" }],
+    [14, { it: "Fantasy", en: "Fantasy" }],
+    [36, { it: "Storia", en: "History" }],
+    [27, { it: "Horror", en: "Horror" }],
+    [10402, { it: "Musica", en: "Music" }],
+    [9648, { it: "Mistero", en: "Mystery" }],
+    [10749, { it: "Romance", en: "Romance" }],
+    [878, { it: "Fantascienza", en: "Science Fiction" }],
+    [10770, { it: "televisione film", en: "TV Movie" }],
+    [53, { it: "Thriller", en: "Thriller" }],
+    [10752, { it: "Guerra", en: "War" }],
+    [37, { it: "Western", en: "Western" }],
+  ],
+  tv: [
+    [10759, { it: "Action & Adventure", en: "Action & Adventure" }],
+    [16, { it: "Animazione", en: "Animation" }],
+    [35, { it: "Commedia", en: "Comedy" }],
+    [80, { it: "Crime", en: "Crime" }],
+    [99, { it: "Documentario", en: "Documentary" }],
+    [18, { it: "Dramma", en: "Drama" }],
+    [10751, { it: "Famiglia", en: "Family" }],
+    [10762, { it: "Kids", en: "Kids" }],
+    [9648, { it: "Mistero", en: "Mystery" }],
+    [10763, { it: "News", en: "News" }],
+    [10764, { it: "Reality", en: "Reality" }],
+    [10765, { it: "Sci-Fi & Fantasy", en: "Sci-Fi & Fantasy" }],
+    [10766, { it: "Soap", en: "Soap" }],
+    [10767, { it: "Talk", en: "Talk" }],
+    [10768, { it: "War & Politics", en: "War & Politics" }],
+    [37, { it: "Western", en: "Western" }],
+  ],
 };
 
 const same = (value: string): Localized => ({ it: value, en: value });
 
-export const TITLES: MockTitle[] = [
+const MAIN_TITLES: MockTitle[] = [
   {
     mediaType: "movie", tmdbId: 157336, title: same("Interstellar"),
     overview: {
@@ -70,7 +95,7 @@ export const TITLES: MockTitle[] = [
       it: "In una cittadina degli anni Ottanta la scomparsa di un ragazzo porta alla luce esperimenti segreti e un mondo parallelo.",
       en: "In a small Eighties town, a boy's disappearance exposes secret experiments and a parallel world.",
     },
-    posterPath: "/49WJfeN0moxb9IPfGn8AIqMGskD.jpg", backdropPath: "/56v2KjBlU4XaOv9rVYEQypROD7P.jpg",
+    posterPath: "/uOOtwVbSr4QDjAGIifLDwpb2Pdl.jpg", backdropPath: "/56v2KjBlU4XaOv9rVYEQypROD7P.jpg",
     voteAverage: 8.6, year: 2016, genreIds: [10765, 9648, 18], people: ["Matt Duffer", "Ross Duffer"], runtimeMinutes: null,
   },
   {
@@ -115,7 +140,7 @@ export const TITLES: MockTitle[] = [
       it: "Un impiegato insonne e un venditore di sapone fondano un club clandestino che sfugge presto di mano.",
       en: "A sleepless office worker and a soap salesman start an underground club that soon gets out of hand.",
     },
-    posterPath: "/pB8BM7pdSp6B6Ih7QZ4DrQ3PmJK.jpg", backdropPath: null,
+    posterPath: "/rtNLQ8HbPElzEfrHjrzSr07prKT.jpg", backdropPath: null,
     voteAverage: 8.4, year: 1999, genreIds: [18, 53], people: ["David Fincher"], runtimeMinutes: 139,
   },
   {
@@ -145,6 +170,57 @@ export const TITLES: MockTitle[] = [
   },
 ];
 
+/** They fill the rows and the genres, with the longest titles among them. */
+const OTHER_TITLES: [mediaType: MediaType, tmdbId: number, title: Localized, year: number, voteAverage: number, genreIds: number[], posterPath: string][] = [
+  ["tv", 36189, same("Boris"), 2007, 8.6, [35], "/jPZe3X3mfQdqtWMLlTg8VYB8y5N.jpg"],
+  ["movie", 545611, same("Everything Everywhere All at Once"), 2022, 7.7, [28, 12, 878, 35], "/4YF4QREw9vUjJSvzypd5uvpDxcT.jpg"],
+  ["tv", 71446, { it: "La casa di carta", en: "Money Heist" }, 2017, 8.2, [80, 18, 10759], "/u1RSyTfhoKBMlVqXfoEzGldlDtL.jpg"],
+  [
+    "movie",
+    935,
+    {
+      it: "Il dottor Stranamore, ovvero: come ho imparato a non preoccuparmi e ad amare la bomba",
+      en: "Dr. Strangelove or: How I Learned to Stop Worrying and Love the Bomb",
+    },
+    1964,
+    8.1,
+    [35, 10752],
+    "/9VrxpHVS5zjcWKauMNEDyehsV9w.jpg",
+  ],
+  ["tv", 30984, same("Bleach"), 2004, 8.3, [10759, 16, 10765], "/e0kKmeM8R7Kersh5N2PPzIRNRhr.jpg"],
+  ["movie", 194, { it: "Il favoloso mondo di Amélie", en: "Amélie" }, 2001, 7.9, [35, 10749], "/ugVnbzXJugaI83XHIvBNMsXnC35.jpg"],
+  ["tv", 2316, same("The Office"), 2005, 8.6, [35], "/dg9e5fPRRId8PoBE0F6jl5y85Eu.jpg"],
+  ["movie", 429, { it: "Il buono, il brutto, il cattivo", en: "The Good, the Bad and the Ugly" }, 1966, 8.5, [37], "/n9HRt5Uq6iY9u6rdaFUHCBg14sg.jpg"],
+  ["movie", 129, { it: "La città incantata", en: "Spirited Away" }, 2001, 8.5, [16, 10751, 14], "/3PV6lq9BNmoyyDXr5tdNeeESEMn.jpg"],
+  ["tv", 87108, same("Chernobyl"), 2019, 8.7, [18], "/hlLXt2tOPT6RRnjiUmoxyG1LTFi.jpg"],
+  ["movie", 10331, { it: "La notte dei morti viventi", en: "Night of the Living Dead" }, 1968, 7.6, [27], "/nD44WHJVshnksWwm92neZuFfHKT.jpg"],
+  ["movie", 424694, same("Bohemian Rhapsody"), 2018, 8, [10402, 18, 36], "/guQaXtD3hyCqAkX9AdjPALlaR1A.jpg"],
+  ["movie", 515042, { it: "Free Solo - Sfida estrema", en: "Free Solo" }, 2018, 7.9, [99], "/rY37zYTYwQYoKLQbgS6AaQrG3j6.jpg"],
+  ["movie", 839, same("Duel"), 1971, 7.3, [10770, 28, 53, 9648], "/ifOA1C6MvpSThNKhKeMT9EQAEBJ.jpg"],
+  ["tv", 1044, { it: "Pianeta Terra", en: "Planet Earth" }, 2006, 8.5, [99, 10764], "/4qRlMDPapQpuIM0GFHurlsDFL6F.jpg"],
+  ["tv", 82728, same("Bluey"), 2018, 8.7, [16, 10751, 10762], "/9p4pNoGcuyCfHcGWKNrTopqMWtq.jpg"],
+  ["tv", 2224, same("The Daily Show"), 1996, 6.5, [10763, 10767], "/ixcfyK7it6FjRM36Te4OdblAq4X.jpg"],
+  ["tv", 1425, same("House of Cards"), 2013, 8, [18, 10768], "/mySje8BQMUL2UDjSRG9GeBEmh1F.jpg"],
+  ["tv", 1406, same("Deadwood"), 2004, 8.1, [37, 10766], "/fWwxYAuqY4Na7fKI3Qq2nFWCwG8.jpg"],
+];
+
+export const TITLES: MockTitle[] = [
+  ...MAIN_TITLES,
+  ...OTHER_TITLES.map(([mediaType, tmdbId, title, year, voteAverage, genreIds, posterPath]) => ({
+    mediaType,
+    tmdbId,
+    title,
+    overview: { it: "Trama di esempio.", en: "Sample overview." },
+    posterPath,
+    backdropPath: null,
+    voteAverage,
+    year,
+    genreIds,
+    people: [],
+    runtimeMinutes: mediaType === "movie" ? 118 : null,
+  })),
+];
+
 export const SEASONS: Record<AppLocale, SeasonSummary[]> = {
   it: [
     { seasonNumber: 0, name: "Speciali", episodeCount: 1 },
@@ -158,16 +234,43 @@ export const SEASONS: Record<AppLocale, SeasonSummary[]> = {
   ],
 };
 
-export function mockEpisodes(locale: AppLocale, seasonNumber: number): Episode[] {
+/** This show has an episode that has not aired yet, the last one. */
+export const UPCOMING_SHOW = 66732;
+
+/** Of the first episodes, the same in every season. The other shows have none. */
+const STILLS: Record<number, string[]> = {
+  1396: ["/ydlY3iPfeOAvu8gVqrxPoMvzNCn.jpg", "/AbMoecO0ZZio0LcgeLxlzdyGs6X.jpg", "/n8Dah3Tc1vlc4i7bQ9zYPWaFO0e.jpg"],
+  1399: ["/9hGF3WUkBf7cSjMg0cdMDHJkByd.jpg", "/l0GJx3IR8YasbztTJi5uK0XqkEo.jpg", "/8HjOlb4slc1xusMgOtoNpxuTgSI.jpg"],
+  66732: ["/cfu5nDMCokikK3qdxR57fhqGMO9.jpg", "/8iA56ugQyHZmX81wSsNqwXjCE6F.jpg", "/z5Aw2QDOmeEPimhrw9jhCDMHJOe.jpg"],
+};
+
+/** The texts of the third episode of a season are longer than their place, and its running time is not known. */
+const LONG_EPISODE = 3;
+const LONG_TITLE: Localized = {
+  it: "Quello che nessuno in città ha mai avuto il coraggio di raccontare agli altri",
+  en: "What nobody in town has ever had the courage to tell the others",
+};
+const LONG_OVERVIEW: Localized = {
+  it: "Una telefonata nel cuore della notte costringe tutti a tornare nel posto da cui erano partiti, e a guardare di nuovo cose che credevano di aver capito. Qualcuno sceglie di parlare, qualcuno di andarsene, e il mattino dopo nessuno è più sicuro di stare dalla parte giusta.",
+  en: "A phone call in the middle of the night sends everyone back to where they started, to look again at things they thought they had understood. Some choose to speak, some to leave, and by the morning nobody is sure of being on the right side any more.",
+};
+
+export function mockEpisodes(locale: AppLocale, seasonNumber: number, tmdbId = 0): Episode[] {
   const count = SEASONS[locale].find((season) => season.seasonNumber === seasonNumber)?.episodeCount ?? 0;
-  return Array.from({ length: count }, (_, index) => ({
-    seasonNumber,
-    episodeNumber: index + 1,
-    title: locale === "it" ? `Episodio ${index + 1}` : `Episode ${index + 1}`,
-    overview: locale === "it" ? "Trama di esempio dell'episodio." : "Sample episode overview.",
-    stillPath: null,
-    runtimeMinutes: index === 2 ? null : 47 + index,
-  }));
+  return Array.from({ length: count }, (_, index) => {
+    const episodeNumber = index + 1;
+    const isLong = episodeNumber === LONG_EPISODE;
+    return {
+      seasonNumber,
+      episodeNumber,
+      title: isLong ? LONG_TITLE[locale] : locale === "it" ? `Episodio ${episodeNumber}` : `Episode ${episodeNumber}`,
+      overview: isLong ? LONG_OVERVIEW[locale] : locale === "it" ? "Trama di esempio dell'episodio." : "Sample episode overview.",
+      stillPath: STILLS[tmdbId]?.[index] ?? null,
+      runtimeMinutes: isLong ? null : 47 + index,
+      airDate:
+        tmdbId === UPCOMING_SHOW && seasonNumber === 2 && episodeNumber === count ? "2099-01-01" : `20${19 + seasonNumber}-03-0${episodeNumber}`,
+    };
+  });
 }
 
 export const CAST: CastMember[] = [
@@ -177,7 +280,7 @@ export const CAST: CastMember[] = [
 ];
 
 export function mockGenres(locale: AppLocale, mediaType: MediaType): Genre[] {
-  return Object.entries(GENRE_NAMES[mediaType]).map(([id, name]) => ({ id: Number(id), name: name[locale] }));
+  return GENRE_NAMES[mediaType].map(([id, name]) => ({ id, name: name[locale] }));
 }
 
 export function toSummary(entry: MockTitle, locale: AppLocale): MediaSummary {
@@ -198,9 +301,11 @@ export function findTitle(mediaType: string, tmdbId: number): MockTitle | undefi
   return TITLES.find((entry) => entry.mediaType === mediaType && entry.tmdbId === tmdbId);
 }
 
+export const mockUserId = (number: number) => `00000000-0000-4000-8000-${String(number).padStart(12, "0")}`;
+
 /** Sample users for the administrators' list, most recent first. */
 export const MOCK_USERS: AdminUser[] = Array.from({ length: 43 }, (_, index) => ({
-  id: 1000 - index,
+  id: mockUserId(1000 - index),
   email: `user${43 - index}@example.com`,
   firstName: ["Ada", "Bruno", "Carla", "Dario"][index % 4] ?? "Ada",
   lastName: `Example ${43 - index}`,

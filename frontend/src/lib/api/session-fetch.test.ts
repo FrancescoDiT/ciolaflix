@@ -20,7 +20,10 @@ describe("session renewal", () => {
     server.state.access.clear();
     const results = await Promise.all(Array.from({ length: 10 }, () => unwrap(api.GET("/me"))));
     expect(results.every((user) => user.email === "demo@example.com")).toBe(true);
-    expect(server.sentTo("POST", "/auth/refresh")).toHaveLength(1);
+    const refreshes = server.sentTo("POST", "/auth/refresh");
+    expect(refreshes).toHaveLength(1);
+    // It outlives the page: the new token must reach the browser even if the page closes.
+    expect(refreshes[0]?.keepalive).toBe(true);
     expect(server.sentTo("GET", "/me")).toHaveLength(20);
   });
 
@@ -33,6 +36,20 @@ describe("session renewal", () => {
     stop();
     for (const result of results) expect(result).toMatchObject({ status: "rejected", reason: { code: "UNAUTHENTICATED" } });
     expect(lost).toHaveBeenCalledTimes(1);
+  });
+
+  it("a refused refresh is read to the end, or the browser would wait for it for ever", async () => {
+    server.state.access.clear();
+    server.state.refresh.clear();
+    const answers: Response[] = [];
+    const send = globalThis.fetch;
+    vi.stubGlobal("fetch", async (...request: Parameters<typeof fetch>) => {
+      const response = await send(...request);
+      if (new Request(...request).url.endsWith("/auth/refresh")) answers.push(response);
+      return response;
+    });
+    await expect(unwrap(api.GET("/me"))).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+    expect(answers.map(({ bodyUsed }) => bodyUsed)).toEqual([true]);
   });
 
   it("a failure during the refresh does not count as a logout", async () => {

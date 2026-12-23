@@ -80,6 +80,22 @@ class CatalogTest extends IntegrationTest {
     }
 
     @Test
+    void genresLeaveOutTitlesWithFewVotes() throws Exception {
+        TmdbStub.json("/discover/tv", "it-IT", TYPED);
+        client.get("/catalog/discover?mediaType=tv&genreId=99").andExpect(status().isOk());
+        assertThat(TmdbStub.query("/discover/tv", "with_genres")).isEqualTo("99");
+        assertThat(TmdbStub.query("/discover/tv", "vote_count.gte")).isEqualTo("50");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"it, it-IT, IT", "en, en-US, US"})
+    void cinemasAreThoseOfTheCountry(String locale, String language, String region) throws Exception {
+        TmdbStub.json("/movie/now_playing", language, TYPED);
+        client.get("/catalog/collections/latest?mediaType=movie&locale=" + locale).andExpect(status().isOk());
+        assertThat(TmdbStub.query("/movie/now_playing", "region")).isEqualTo(region);
+    }
+
+    @Test
     void searchEncodesTheQueryAndDropsPeople() throws Exception {
         TmdbStub.json("/search/multi", "it-IT", MIXED);
         client.get("/catalog/search?q=caf%C3%A9%20%26%20%7Bme%7D%3F").andExpect(status().isOk())
@@ -119,8 +135,11 @@ class CatalogTest extends IntegrationTest {
     void emptyItalianPlotFallsBackToEnglish() throws Exception {
         TmdbStub.json("/tv/1", "it-IT", """
                 {"id":1,"name":"Show","overview":"","created_by":[{"id":9,"name":"Writer"}],
+                 "number_of_seasons":3,"number_of_episodes":30,
                  "seasons":[{"season_number":0,"name":"Speciali","episode_count":2}]}""");
-        client.get("/catalog/tv/1").andExpect(status().isOk()).andExpect(jsonPath("$.media.overview").value(""));
+        client.get("/catalog/tv/1").andExpect(status().isOk()).andExpect(jsonPath("$.media.overview").value(""))
+                .andExpect(jsonPath("$.numberOfSeasons").value(3))
+                .andExpect(jsonPath("$.numberOfEpisodes").value(30));
 
         TmdbStub.json("/tv/2", "it-IT", "{\"id\":2,\"name\":\"Show\",\"overview\":\"\"}");
         TmdbStub.json("/tv/2", "en-US", "{\"id\":2,\"name\":\"Show\",\"overview\":\"plot\"}");
@@ -132,10 +151,14 @@ class CatalogTest extends IntegrationTest {
     void seasonDetail() throws Exception {
         TmdbStub.json("/tv/1/season/1", "it-IT", """
                 {"season_number":1,"name":"Season 1","episodes":[
-                  {"season_number":1,"episode_number":1,"name":"Pilot","overview":"","runtime":0}]}""");
+                  {"season_number":1,"episode_number":1,"name":"Pilot","overview":"","runtime":0,
+                   "air_date":"2008-01-20"},
+                  {"season_number":1,"episode_number":2,"name":"Next","air_date":""}]}""");
         client.get("/catalog/tv/1/seasons/1").andExpect(status().isOk())
                 .andExpect(jsonPath("$.episodes[0].title").value("Pilot"))
-                .andExpect(jsonPath("$.episodes[0].runtimeMinutes").value(nullValue()));
+                .andExpect(jsonPath("$.episodes[0].runtimeMinutes").value(nullValue()))
+                .andExpect(jsonPath("$.episodes[0].airDate").value("2008-01-20"))
+                .andExpect(jsonPath("$.episodes[1].airDate").value(nullValue()));
         client.get("/catalog/tv/1/seasons/9").andExpect(status().isNotFound());
     }
 

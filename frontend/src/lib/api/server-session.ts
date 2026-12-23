@@ -2,7 +2,7 @@ import "server-only";
 
 import createClient from "openapi-fetch";
 import { cookies } from "next/headers";
-import { ApiError, unwrap } from "./errors";
+import { orNull, unwrap } from "./errors";
 import type { paths } from "./schema";
 import { backendRequest } from "./server";
 import type { UserProfile } from "./types";
@@ -17,10 +17,6 @@ export async function getSessionRole(): Promise<UserProfile["role"] | null> {
   const token = (await cookies()).get(ACCESS_COOKIE)?.value;
   if (!token) return null;
   const client = createClient<paths>(backendRequest({ cache: "no-store" }));
-  try {
-    return (await unwrap(client.GET("/me", { headers: { Cookie: `${ACCESS_COOKIE}=${token}` } }))).role;
-  } catch (error) {
-    if (error instanceof ApiError) return null;
-    throw error;
-  }
+  const user = await orNull(unwrap(client.GET("/me", { headers: { Cookie: `${ACCESS_COOKIE}=${token}` } })));
+  return user?.role ?? null;
 }

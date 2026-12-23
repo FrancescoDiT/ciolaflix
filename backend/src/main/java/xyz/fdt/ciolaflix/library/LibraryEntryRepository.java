@@ -2,50 +2,44 @@ package xyz.fdt.ciolaflix.library;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
-import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.transaction.annotation.Transactional;
-import xyz.fdt.ciolaflix.api.model.MediaType;
 
 interface LibraryEntryRepository extends JpaRepository<LibraryEntry, LibraryEntry.Key> {
 
-    record Saved(ListType listType, MediaType mediaType, Long tmdbId) {
+    record Saved(ListType listType, Title.Id title) {
     }
 
     @Query("""
-            select m from LibraryEntry e join Media m on m.id = e.mediaId
-            where e.userId = :userId and e.listType = :listType
-            order by e.createdAt desc, m.id desc
+            select e.title.id from LibraryEntry e
+            where e.user.id = :userId and e.listType = :listType
+            order by e.addedAt desc, e.title.id.tmdbId desc, e.title.id.mediaType
             """)
-    Page<Media> findMedia(Long userId, ListType listType, Pageable page);
+    Page<Title.Id> findTitles(UUID userId, ListType listType, Pageable page);
 
     @Query("""
-            select new xyz.fdt.ciolaflix.library.LibraryEntryRepository$Saved(e.listType, m.mediaType, m.tmdbId)
-            from LibraryEntry e join Media m on m.id = e.mediaId
-            where e.userId = :userId
-            order by e.createdAt desc, m.id desc
+            select new xyz.fdt.ciolaflix.library.LibraryEntryRepository$Saved(e.listType, e.title.id)
+            from LibraryEntry e where e.user.id = :userId
+            order by e.addedAt desc, e.title.id.tmdbId desc, e.title.id.mediaType
             """)
-    List<Saved> findAllSaved(Long userId);
+    List<Saved> findAllSaved(UUID userId);
 
     /** If the entry already exists it stays as it is, date included. */
     @Transactional
     @Modifying
-    @NativeQuery("""
-            insert into library_entries (user_id, list_type, media_id, created_at)
-            values (:userId, :listType, :mediaId, :createdAt)
-            on duplicate key update media_id = library_entries.media_id
+    @Query("""
+            insert into LibraryEntry (user.id, listType, title.id, addedAt)
+            values (:userId, :listType, :title, :addedAt) on conflict do nothing
             """)
-    void insertIfAbsent(long userId, String listType, long mediaId, Instant createdAt);
+    void addIfAbsent(UUID userId, ListType listType, Title.Id title, Instant addedAt);
 
     @Transactional
     @Modifying
-    @Query("""
-            delete from LibraryEntry e where e.userId = :userId and e.listType = :listType
-            and e.mediaId in (select m.id from Media m where m.mediaType = :mediaType and m.tmdbId = :tmdbId)
-            """)
-    void remove(Long userId, ListType listType, MediaType mediaType, Long tmdbId);
+    @Query("delete from LibraryEntry e where e.user.id = :userId and e.listType = :listType and e.title.id = :title")
+    void remove(UUID userId, ListType listType, Title.Id title);
 }
