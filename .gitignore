@@ -1,0 +1,24 @@
+# Segreti e configurazioni locali
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+application-local.yaml
+
+# Build
+target/
+node_modules/
+.next/
+out/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+*.log
+
+# Sistema ed editor
+.DS_Store
+.idea/
+.vscode/
+*.iml

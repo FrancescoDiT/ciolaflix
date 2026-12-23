@@ -1,0 +1,21 @@
+# Solo il database, per lo sviluppo: docker compose -f backend/compose.dev.yaml up -d --wait
+name: ciolaflix-dev
+services:
+  mariadb:
+    image: mariadb:11.8
+    environment:
+      MARIADB_DATABASE: ciolaflix
+      MARIADB_USER: ciolaflix
+      MARIADB_PASSWORD: ciolaflix-dev
+      MARIADB_RANDOM_ROOT_PASSWORD: "yes"
+    ports:
+      - "127.0.0.1:3307:3306"
+    volumes:
+      - mariadb-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+volumes:
+  mariadb-data:

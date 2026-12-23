@@ -1,0 +1,701 @@
+openapi: 3.0.3
+info:
+  title: Ciolaflix API
+  version: 1.0.0
+  description: |
+    Unica fonte di verità tra `frontend/` e `backend/`. Regole di modifica in `contracts/README.md`.
+
+    - **Sessione**: cookie HttpOnly impostati dal server. I token non compaiono mai nei body.
+    - **CSRF**: ogni metodo diverso da GET richiede l'header `X-XSRF-TOKEN`, copiato dal cookie leggibile
+      `XSRF-TOKEN`. Il cookie si ottiene con `GET /auth/csrf`.
+    - **Lingua**: i dati del catalogo dipendono dal parametro `locale` (`it` o `en`).
+    - **Errori**: sempre `application/problem+json` (RFC 9457) con un `code` stabile. Il client traduce il
+      `code`, non mostra mai `detail` all'utente.
+  license:
+    name: Proprietary
+    url: https://github.com/FrancescoDiT/ciolaflix
+servers:
+  - url: /api/v1
+    description: Stessa origine del frontend, tramite reverse proxy
+tags:
+  - name: Auth
+    description: Registrazione e sessione
+  - name: Profile
+    description: Dati e preferenze dell'utente corrente
+  - name: Catalog
+    description: Film e serie TV, con dati forniti da TMDB
+  - name: Library
+    description: Preferiti, lista da vedere e avanzamento
+  - name: Playback
+    description: Sorgente riproducibile di un titolo
+  - name: Admin
+    description: Operazioni riservate agli utenti con ruolo `admin`
+security:
+  - sessionCookie: []
+paths:
+  /auth/csrf:
+    get:
+      tags: [Auth]
+      operationId: getCsrf
+      summary: Imposta il cookie XSRF-TOKEN
+      security: []
+      responses:
+        '204': { description: Cookie impostato }
+        default: { $ref: '#/components/responses/Problem' }
+  /auth/signup:
+    post:
+      tags: [Auth]
+      operationId: signup
+      summary: Crea un account e apre la sessione
+      security: []
+      parameters: [{ $ref: '#/components/parameters/Csrf' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SignupRequest' } } }
+      responses:
+        '201':
+          description: Account creato. I cookie di sessione sono impostati.
+          content: { application/json: { schema: { $ref: '#/components/schemas/UserProfile' } } }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '409': { $ref: '#/components/responses/EmailTaken' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        default: { $ref: '#/components/responses/Problem' }
+  /auth/login:
+    post:
+      tags: [Auth]
+      operationId: login
+      summary: Apre la sessione
+      security: []
+      parameters: [{ $ref: '#/components/parameters/Csrf' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/LoginRequest' } } }
+      responses:
+        '200':
+          description: Sessione aperta. I cookie di sessione sono impostati.
+          content: { application/json: { schema: { $ref: '#/components/schemas/UserProfile' } } }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        default: { $ref: '#/components/responses/Problem' }
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      operationId: refreshSession
+      summary: Ruota i cookie di sessione usando il cookie di refresh
+      security: [{ refreshCookie: [] }]
+      parameters: [{ $ref: '#/components/parameters/Csrf' }]
+      responses:
+        '204': { description: Cookie ruotati }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Problem' }
+  /auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logout
+      summary: Revoca il refresh token e cancella i cookie
+      description: Idempotente. Risponde 204 anche senza una sessione valida.
+      security: []
+      parameters: [{ $ref: '#/components/parameters/Csrf' }]
+      responses:
+        '204': { description: Sessione chiusa }
+        default: { $ref: '#/components/responses/Problem' }
+  /me:
+    get:
+      tags: [Profile]
+      operationId: getMe
+      summary: Profilo dell'utente corrente
+      responses:
+        '200':
+          description: Profilo
+          content: { application/json: { schema: { $ref: '#/components/schemas/UserProfile' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [Profile]
+      operationId: updateMe
+      summary: Aggiorna solo i campi inviati
+      parameters: [{ $ref: '#/components/parameters/Csrf' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/UpdateProfileRequest' } } }
+      responses:
+        '200':
+          description: Profilo aggiornato
+          content: { application/json: { schema: { $ref: '#/components/schemas/UserProfile' } } }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Problem' }
+  /catalog/trending:
+    get:
+      tags: [Catalog]
+      operationId: getTrending
+      summary: Titoli di tendenza della settimana
+      description: Senza `mediaType` restituisce film e serie insieme. Le persone sono sempre escluse.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/MediaTypeFilter'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Locale'
+      responses: &mediaPage
+        '200':
+          description: Pagina di titoli
+          content: { application/json: { schema: { $ref: '#/components/schemas/MediaPage' } } }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+        default: { $ref: '#/components/responses/Problem' }
+  /catalog/collections/{collection}:
+    get:
+      tags: [Catalog]
+      operationId: getCollection
+      summary: Raccolta predefinita di film o serie
+      description: "`latest` significa in sala per i film e in onda per le serie."
+      security: []
+      parameters:
+        - name: collection
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/CollectionName' }
+        - $ref: '#/components/parameters/MediaTypeRequired'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Locale'
+      responses: *mediaPage
+  /catalog/genres:
+    get:
+      tags: [Catalog]
+      operationId: getGenres
+      summary: Generi localizzati
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/MediaTypeRequired'
+        - $ref: '#/components/parameters/Locale'
+      responses:
+        '200':
+          description: Elenco dei generi
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Genre' } }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+        default: { $ref: '#/components/responses/Problem' }
+  /catalog/discover:
+    get:
+      tags: [Catalog]
+      operationId: discover
+      summary: Titoli di un genere
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/MediaTypeRequired'
+        - name: genreId
+          in: query
+          required: true
+          schema: { type: integer, minimum: 1 }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Locale'
+      responses: *mediaPage
+  /catalog/search:
+    get:
+      tags: [Catalog]
+      operationId: searchCatalog
+      summary: Cerca film e serie
+      security: []
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 100 }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Locale'
+      responses: *mediaPage
+  /catalog/movies/{tmdbId}:
+    get:
+      tags: [Catalog]
+      operationId: getMovie
+      summary: Dettaglio di un film
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/TmdbId'
+        - $ref: '#/components/parameters/Locale'
+      responses:
+        '200':
+          description: Film
+          content: { application/json: { schema: { $ref: '#/components/schemas/MovieDetail' } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+        default: { $ref: '#/components/responses/Problem' }
+  /catalog/tv/{tmdbId}:
+    get:
+      tags: [Catalog]
+      operationId: getTvShow
+      summary: Dettaglio di una serie
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/TmdbId'
+        - $ref: '#/components/parameters/Locale'
+      responses:
+        '200':
+          description: Serie
+          content: { application/json: { schema: { $ref: '#/components/schemas/TvShowDetail' } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+        default: { $ref: '#/components/responses/Problem' }
+  /catalog/tv/{tmdbId}/seasons/{seasonNumber}:
+    get:
+      tags: [Catalog]
+      operationId: getSeason
+      summary: Episodi di una stagione
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/TmdbId'
+        - name: seasonNumber
+          in: path
+          required: true
+          schema: { type: integer, minimum: 0 }
+        - $ref: '#/components/parameters/Locale'
+      responses:
+        '200':
+          description: Stagione
+          content: { application/json: { schema: { $ref: '#/components/schemas/SeasonDetail' } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+        default: { $ref: '#/components/responses/Problem' }
+  /me/library/status:
+    get:
+      tags: [Library]
+      operationId: getLibraryStatus
+      summary: Chiavi di tutti i titoli salvati
+      description: Risposta leggera, usata per colorare cuori e segnalibri senza scaricare le liste complete.
+      responses:
+        '200':
+          description: Chiavi salvate
+          content: { application/json: { schema: { $ref: '#/components/schemas/LibraryStatus' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Problem' }
+  /me/favorites:
+    get:
+      tags: [Library]
+      operationId: getFavorites
+      summary: Preferiti, dal più recente
+      parameters: &libraryListParams
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Locale'
+      responses: &libraryPage
+        '200':
+          description: Pagina con i titoli già completi di metadati
+          content: { application/json: { schema: { $ref: '#/components/schemas/MediaPage' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+        default: { $ref: '#/components/responses/Problem' }
+  /me/favorites/{mediaType}/{tmdbId}:
+    parameters: &mediaKeyParams
+      - $ref: '#/components/parameters/MediaTypePath'
+      - $ref: '#/components/parameters/TmdbId'
+    put:
+      tags: [Library]
+      operationId: addFavorite
+      summary: Aggiunge ai preferiti (idempotente)
+      parameters: [{ $ref: '#/components/parameters/Csrf' }]
+      responses: &putEntry
+        '204': { description: Presente in lista }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+        default: { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [Library]
+      operationId: removeFavorite
+      summary: Rimuove dai preferiti (idempotente)
+      parameters: [{ $ref: '#/components/parameters/Csrf' }]
+      responses: &deleteEntry
+        '204': { description: Assente dalla lista }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Problem' }
+  /me/watchlist:
+    get:
+      tags: [Library]
+      operationId: getWatchlist
+      summary: Lista da vedere, dal più recente
+      parameters: *libraryListParams
+      responses: *libraryPage
+  /me/watchlist/{mediaType}/{tmdbId}:
+    parameters: *mediaKeyParams
+    put:
+      tags: [Library]
+      operationId: addToWatchlist
+      summary: Aggiunge alla lista da vedere (idempotente)
+      parameters: [{ $ref: '#/components/parameters/Csrf' }]
+      responses: *putEntry
+    delete:
+      tags: [Library]
+      operationId: removeFromWatchlist
+      summary: Rimuove dalla lista da vedere (idempotente)
+      parameters: [{ $ref: '#/components/parameters/Csrf' }]
+      responses: *deleteEntry
+  /me/progress:
+    get:
+      tags: [Library]
+      operationId: getProgressList
+      summary: Titoli da continuare, dal più recente
+      parameters: *libraryListParams
+      responses:
+        '200':
+          description: Pagina di avanzamenti
+          content: { application/json: { schema: { $ref: '#/components/schemas/ProgressPage' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+        default: { $ref: '#/components/responses/Problem' }
+  /me/progress/{mediaType}/{tmdbId}:
+    parameters: *mediaKeyParams
+    get:
+      tags: [Library]
+      operationId: getProgress
+      summary: Avanzamento di un titolo
+      responses:
+        '200':
+          description: Avanzamento
+          content: { application/json: { schema: { $ref: '#/components/schemas/Progress' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [Library]
+      operationId: saveProgress
+      summary: Salva l'avanzamento (ultima scrittura vince)
+      description: |
+        `seasonNumber` ed `episodeNumber` sono obbligatori per `tv` e vietati per `movie`; altrimenti 400
+        con codice `INVALID_EPISODE`.
+      parameters: [{ $ref: '#/components/parameters/Csrf' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SaveProgressRequest' } } }
+      responses:
+        '204': { description: Salvato }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+        default: { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [Library]
+      operationId: deleteProgress
+      summary: Toglie da "continua a guardare" (idempotente)
+      parameters: [{ $ref: '#/components/parameters/Csrf' }]
+      responses: *deleteEntry
+  /playback/{mediaType}/{tmdbId}:
+    get:
+      tags: [Playback]
+      operationId: getPlayback
+      summary: Sorgente riproducibile
+      description: |
+        Restituisce un file della libreria autorizzata del gestore, se esiste, altrimenti il trailer
+        ufficiale. Con `kind: none` il client mostra lo stato "non disponibile".
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/MediaTypePath'
+        - $ref: '#/components/parameters/TmdbId'
+        - name: seasonNumber
+          in: query
+          schema: { type: integer, minimum: 0 }
+        - name: episodeNumber
+          in: query
+          schema: { type: integer, minimum: 1 }
+        - $ref: '#/components/parameters/Locale'
+      responses:
+        '200':
+          description: Sorgente
+          content: { application/json: { schema: { $ref: '#/components/schemas/PlaybackSource' } } }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+        default: { $ref: '#/components/responses/Problem' }
+  /admin/users:
+    get:
+      tags: [Admin]
+      operationId: getUsers
+      summary: Utenti registrati, dal più recente
+      description: Pagine da 20 elementi. Riservata al ruolo `admin`; agli altri utenti risponde 403 `FORBIDDEN`.
+      parameters:
+        - name: q
+          in: query
+          description: Testo contenuto in email, nome o cognome, senza distinguere le maiuscole
+          schema: { type: string, maxLength: 100 }
+        - $ref: '#/components/parameters/Page'
+      responses:
+        '200':
+          description: Pagina di utenti
+          content: { application/json: { schema: { $ref: '#/components/schemas/UserPage' } } }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        default: { $ref: '#/components/responses/Problem' }
+components:
+  securitySchemes:
+    sessionCookie: { type: apiKey, in: cookie, name: ciolaflix_access }
+    refreshCookie: { type: apiKey, in: cookie, name: ciolaflix_refresh }
+  parameters:
+    Csrf:
+      name: X-XSRF-TOKEN
+      in: header
+      required: true
+      description: Valore del cookie XSRF-TOKEN. Se manca o non coincide, 403 `CSRF_INVALID`.
+      schema: { type: string }
+    Locale:
+      name: locale
+      in: query
+      schema: { $ref: '#/components/schemas/Locale' }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 500, default: 1 }
+    TmdbId:
+      name: tmdbId
+      in: path
+      required: true
+      schema: { type: integer, format: int64, minimum: 1 }
+    MediaTypePath:
+      name: mediaType
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/MediaType' }
+    MediaTypeRequired:
+      name: mediaType
+      in: query
+      required: true
+      schema: { $ref: '#/components/schemas/MediaType' }
+    MediaTypeFilter:
+      name: mediaType
+      in: query
+      schema: { $ref: '#/components/schemas/MediaType' }
+  responses:
+    Problem:
+      description: Errore non previsto
+      content: &problem
+        application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } }
+    ValidationFailed: { description: 'Input non valido (`VALIDATION_FAILED`, `INVALID_EPISODE`)', content: *problem }
+    Unauthorized: { description: 'Sessione o credenziali non valide (`UNAUTHENTICATED`, `BAD_CREDENTIALS`)', content: *problem }
+    Forbidden: { description: 'Ruolo insufficiente (`FORBIDDEN`)', content: *problem }
+    NotFound: { description: 'Risorsa inesistente (`NOT_FOUND`)', content: *problem }
+    EmailTaken: { description: 'Email già registrata (`EMAIL_TAKEN`)', content: *problem }
+    TooManyRequests:
+      description: 'Troppi tentativi (`RATE_LIMITED`)'
+      headers:
+        Retry-After: { schema: { type: integer }, description: Secondi di attesa }
+      content: *problem
+    UpstreamUnavailable: { description: 'TMDB non raggiungibile (`UPSTREAM_UNAVAILABLE`)', content: *problem }
+  schemas:
+    Locale: { type: string, enum: [it, en], default: it }
+    MediaType: { type: string, enum: [movie, tv] }
+    CollectionName: { type: string, enum: [popular, top-rated, latest] }
+    ErrorCode:
+      type: string
+      enum: [VALIDATION_FAILED, INVALID_EPISODE, UNAUTHENTICATED, BAD_CREDENTIALS, CSRF_INVALID, FORBIDDEN, NOT_FOUND, EMAIL_TAKEN, RATE_LIMITED, UPSTREAM_UNAVAILABLE, INTERNAL]
+    Problem:
+      type: object
+      required: [title, status, code]
+      properties:
+        type: { type: string, default: 'about:blank' }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        code: { $ref: '#/components/schemas/ErrorCode' }
+        traceId: { type: string }
+        errors:
+          type: array
+          items: { $ref: '#/components/schemas/FieldError' }
+    FieldError:
+      type: object
+      required: [field, rule]
+      properties:
+        field: { type: string, example: password }
+        rule: { type: string, description: 'Nome del vincolo violato, traducibile dal client', example: Size }
+    SignupRequest:
+      type: object
+      required: [email, password, firstName, lastName]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, format: password, minLength: 8, maxLength: 72, description: 'Al massimo 72 byte UTF-8, limite di BCrypt' }
+        firstName: { type: string, minLength: 1, maxLength: 80 }
+        lastName: { type: string, minLength: 1, maxLength: 80 }
+        preferredLocale: { $ref: '#/components/schemas/Locale' }
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, format: password, minLength: 1, maxLength: 72 }
+        rememberMe: { type: boolean, default: false }
+    UpdateProfileRequest:
+      type: object
+      minProperties: 1
+      properties:
+        firstName: { type: string, minLength: 1, maxLength: 80 }
+        lastName: { type: string, minLength: 1, maxLength: 80 }
+        preferredLocale: { type: string, enum: [it, en] }
+    UserProfile:
+      type: object
+      required: [id, email, firstName, lastName, preferredLocale, role]
+      properties:
+        id: { type: integer, format: int64 }
+        email: { type: string, format: email }
+        firstName: { type: string }
+        lastName: { type: string }
+        preferredLocale: { $ref: '#/components/schemas/Locale' }
+        role: { $ref: '#/components/schemas/UserRole' }
+    UserRole:
+      type: string
+      enum: [user, admin]
+      description: Serve al client solo per mostrare o nascondere le voci; l'autorizzazione la decide sempre il server
+    AdminUser:
+      type: object
+      required: [id, email, firstName, lastName, preferredLocale, role, createdAt]
+      properties:
+        id: { type: integer, format: int64 }
+        email: { type: string, format: email }
+        firstName: { type: string }
+        lastName: { type: string }
+        preferredLocale: { $ref: '#/components/schemas/Locale' }
+        role: { $ref: '#/components/schemas/UserRole' }
+        createdAt: { type: string, format: date-time }
+    UserPage:
+      type: object
+      required: [items, page, totalPages, totalItems]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AdminUser' } }
+        page: { type: integer }
+        totalPages: { type: integer }
+        totalItems: { type: integer }
+    MediaKey:
+      type: object
+      required: [mediaType, tmdbId]
+      properties:
+        mediaType: { $ref: '#/components/schemas/MediaType' }
+        tmdbId: { type: integer, format: int64 }
+    ImagePath:
+      type: string
+      nullable: true
+      description: Percorso TMDB (`/abc.jpg`). Il client sceglie la dimensione adatta.
+    MediaSummary:
+      type: object
+      required: [mediaType, tmdbId, title, overview, posterPath, backdropPath, voteAverage, year, genreIds]
+      properties:
+        mediaType: { $ref: '#/components/schemas/MediaType' }
+        tmdbId: { type: integer, format: int64 }
+        title: { type: string }
+        overview: { type: string }
+        posterPath: { $ref: '#/components/schemas/ImagePath' }
+        backdropPath: { $ref: '#/components/schemas/ImagePath' }
+        voteAverage: { type: number, format: double, minimum: 0, maximum: 10 }
+        year: { type: integer, nullable: true }
+        genreIds: { type: array, items: { type: integer } }
+    MediaPage:
+      type: object
+      required: [items, page, totalPages, totalItems]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/MediaSummary' } }
+        page: { type: integer }
+        totalPages: { type: integer }
+        totalItems: { type: integer }
+    Genre:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+    CastMember:
+      type: object
+      required: [name, character, profilePath]
+      properties:
+        name: { type: string }
+        character: { type: string, nullable: true }
+        profilePath: { $ref: '#/components/schemas/ImagePath' }
+    MovieDetail:
+      type: object
+      required: [media, genres, runtimeMinutes, directors, cast, similar]
+      properties:
+        media: { $ref: '#/components/schemas/MediaSummary' }
+        genres: { type: array, items: { $ref: '#/components/schemas/Genre' } }
+        runtimeMinutes: { type: integer, nullable: true }
+        directors: { type: array, items: { type: string } }
+        cast: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/CastMember' } }
+        similar: { type: array, items: { $ref: '#/components/schemas/MediaSummary' } }
+    TvShowDetail:
+      type: object
+      required: [media, genres, creators, cast, seasons, similar]
+      properties:
+        media: { $ref: '#/components/schemas/MediaSummary' }
+        genres: { type: array, items: { $ref: '#/components/schemas/Genre' } }
+        creators: { type: array, items: { type: string } }
+        cast: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/CastMember' } }
+        seasons: { type: array, items: { $ref: '#/components/schemas/SeasonSummary' } }
+        similar: { type: array, items: { $ref: '#/components/schemas/MediaSummary' } }
+    SeasonSummary:
+      type: object
+      required: [seasonNumber, name, episodeCount]
+      properties:
+        seasonNumber: { type: integer }
+        name: { type: string }
+        episodeCount: { type: integer }
+    SeasonDetail:
+      type: object
+      required: [seasonNumber, name, episodes]
+      properties:
+        seasonNumber: { type: integer }
+        name: { type: string }
+        episodes: { type: array, items: { $ref: '#/components/schemas/Episode' } }
+    Episode:
+      type: object
+      required: [seasonNumber, episodeNumber, title, overview, stillPath, runtimeMinutes]
+      properties:
+        seasonNumber: { type: integer }
+        episodeNumber: { type: integer }
+        title: { type: string }
+        overview: { type: string }
+        stillPath: { $ref: '#/components/schemas/ImagePath' }
+        runtimeMinutes: { type: integer, nullable: true }
+    LibraryStatus:
+      type: object
+      required: [favorites, watchlist]
+      properties:
+        favorites: { type: array, items: { $ref: '#/components/schemas/MediaKey' } }
+        watchlist: { type: array, items: { $ref: '#/components/schemas/MediaKey' } }
+    SaveProgressRequest:
+      type: object
+      required: [positionSeconds, durationSeconds]
+      properties:
+        positionSeconds: { type: integer, minimum: 0 }
+        durationSeconds: { type: integer, minimum: 1 }
+        seasonNumber: { type: integer, minimum: 0 }
+        episodeNumber: { type: integer, minimum: 1 }
+    Progress:
+      type: object
+      required: [mediaType, tmdbId, positionSeconds, durationSeconds, seasonNumber, episodeNumber, updatedAt]
+      properties:
+        mediaType: { $ref: '#/components/schemas/MediaType' }
+        tmdbId: { type: integer, format: int64 }
+        positionSeconds: { type: integer }
+        durationSeconds: { type: integer }
+        seasonNumber: { type: integer, nullable: true }
+        episodeNumber: { type: integer, nullable: true }
+        updatedAt: { type: string, format: date-time }
+    ProgressItem:
+      type: object
+      required: [media, progress]
+      properties:
+        media: { $ref: '#/components/schemas/MediaSummary' }
+        progress: { $ref: '#/components/schemas/Progress' }
+    ProgressPage:
+      type: object
+      required: [items, page, totalPages, totalItems]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/ProgressItem' } }
+        page: { type: integer }
+        totalPages: { type: integer }
+        totalItems: { type: integer }
+    PlaybackSource:
+      type: object
+      required: [kind, url, youtubeKey]
+      properties:
+        kind: { type: string, enum: [hls, mp4, youtube_trailer, none] }
+        url: { type: string, nullable: true, description: Valorizzato per `hls` e `mp4` }
+        youtubeKey: { type: string, nullable: true, description: Valorizzato per `youtube_trailer` }

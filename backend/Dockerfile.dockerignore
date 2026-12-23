@@ -1,0 +1,5 @@
+*
+!backend
+!contracts
+backend/target
+backend/.env*

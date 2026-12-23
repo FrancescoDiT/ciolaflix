@@ -1,0 +1,3 @@
+titles:
+  - { mediaType: movie, tmdbId: 1, format: mp4, url: /media/film.mp4, rights: Opera propria }
+  - { mediaType: tv, tmdbId: 1, season: 1, episode: 2, format: hls, url: "https://media.example.org/e2.m3u8", rights: Licenza }

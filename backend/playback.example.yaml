@@ -1,0 +1,15 @@
+# Titoli che il gestore ha il diritto di distribuire.
+# Copiare in playback.yaml, impostare PLAYBACK_MANIFEST e riavviare: un errore qui blocca l'avvio.
+#
+# mediaType  movie o tv
+# tmdbId     id del titolo su TMDB
+# season, episode  obbligatori per tv, vietati per movie
+# format     hls o mp4
+# url        HTTPS, oppure un percorso sulla stessa origine del sito, come /media/film.mp4
+# rights     obbligatorio: opera propria, pubblico dominio o estremi della licenza
+titles:
+  - mediaType: movie
+    tmdbId: 775
+    format: mp4
+    url: https://media.example.org/le-voyage-dans-la-lune.mp4
+    rights: Pubblico dominio. Le Voyage dans la Lune (1902), di Georges Méliès, morto nel 1938.

@@ -1,0 +1,61 @@
+spring:
+  application:
+    name: ciolaflix-backend
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    hikari:
+      # Con REPEATABLE READ i gap lock di InnoDB mandano in deadlock scritture simultanee innocue
+      transaction-isolation: TRANSACTION_READ_COMMITTED
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
+server:
+  port: ${PORT:8080}
+  # L'IP inoltrato conta solo se la richiesta arriva da un proxy che corrisponde a questa espressione
+  forward-headers-strategy: native
+  tomcat:
+    remoteip:
+      internal-proxies: ${TRUSTED_PROXIES:127\.0\.0\.1|::1|0:0:0:0:0:0:0:1}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+logging:
+  pattern:
+    correlation: "[%X{traceId:-}] "
+ciolaflix:
+  cookies:
+    # Disattivare solo in sviluppo, quando il sito non è servito in HTTPS
+    secure: ${COOKIES_SECURE:true}
+  session:
+    jwt-secret: ${JWT_SECRET}
+    access-ttl: ${ACCESS_TOKEN_TTL:15m}
+    refresh-ttl: 12h
+    remember-ttl: 30d
+    reuse-grace: 10s
+  admin:
+    email: ${ADMIN_EMAIL:}
+    password: ${ADMIN_PASSWORD:}
+  rate-limit:
+    window: 15m
+    login-per-account: 10
+    login-per-ip: 50
+    signup-per-ip: ${SIGNUP_LIMIT_PER_IP:20}
+  tmdb:
+    api-url: ${TMDB_API_URL:https://api.themoviedb.org/3}
+    api-token: ${TMDB_API_TOKEN}
+    connect-timeout: 2s
+    read-timeout: 5s
+    max-concurrency: 8
+  playback:
+    manifest: ${PLAYBACK_MANIFEST:}

@@ -1,0 +1,8 @@
+titles:
+  - mediaType: tv
+    tmdbId: 1396
+    season: 1
+    episode: 1
+    format: mp4
+    url: /media/sample.webm
+    rights: Video di prova generato per i test

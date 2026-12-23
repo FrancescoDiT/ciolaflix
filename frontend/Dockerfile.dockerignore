@@ -1,0 +1,12 @@
+*
+!frontend
+!contracts
+frontend/node_modules
+frontend/.next
+frontend/.next-e2e
+frontend/.env*
+frontend/e2e
+frontend/playwright-report
+frontend/test-results
+frontend/**/*.tsbuildinfo
+frontend/src/lib/api/schema.d.ts

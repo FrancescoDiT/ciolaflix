@@ -1,0 +1,35 @@
+# Si aggiunge a compose.yaml, vedi run.sh. TMDB è simulato e l'accesso scade dopo pochi secondi.
+services:
+  tmdb:
+    build: { context: ., dockerfile: e2e/Dockerfile, target: tmdb }
+    networks: [web]
+
+  fixtures:
+    build: { context: ., dockerfile: e2e/Dockerfile, target: tmdb }
+    user: root
+    command: ["cp", "-r", "/app/fixtures/.", "/media/"]
+    volumes: ["media:/media"]
+    network_mode: none
+
+  backend:
+    environment:
+      TMDB_API_URL: http://tmdb:4000
+      ACCESS_TOKEN_TTL: 5s
+      SIGNUP_LIMIT_PER_IP: 1000
+    depends_on:
+      tmdb: { condition: service_healthy }
+      fixtures: { condition: service_completed_successfully }
+
+  proxy:
+    ports: !reset []
+
+  tests:
+    build: { context: ., dockerfile: e2e/Dockerfile, target: tests }
+    profiles: [tests]
+    ipc: host
+    init: true
+    environment:
+      BASE_URL: http://proxy:8088
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+    networks: [web]

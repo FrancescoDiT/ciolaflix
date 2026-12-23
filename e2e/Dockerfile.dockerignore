@@ -1,0 +1,4 @@
+*
+!e2e
+e2e/node_modules
+!frontend/src/mocks/sample.webm

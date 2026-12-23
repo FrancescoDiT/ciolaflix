@@ -1,0 +1,31 @@
+{
+	admin off
+	auto_https off
+	servers {
+		# Solo da qui si accetta X-Forwarded-For; da chiunque altro viene sostituito
+		trusted_proxies static {$OUTER_PROXY}
+	}
+}
+
+:8088 {
+	encode zstd gzip
+
+	# Tutto il resto del backend, actuator compreso, non è raggiungibile
+	handle /api/v1/* {
+		reverse_proxy backend:8080
+	}
+
+	# Solo i formati del player: il manifest sta nella stessa cartella e non va mostrato
+	@media path_regexp ^/media/.+\.(mp4|webm|m3u8|ts|m4s|vtt)$
+	handle @media {
+		root * /srv
+		file_server
+	}
+	handle /media/* {
+		respond 404
+	}
+
+	handle {
+		reverse_proxy frontend:3000
+	}
+}
