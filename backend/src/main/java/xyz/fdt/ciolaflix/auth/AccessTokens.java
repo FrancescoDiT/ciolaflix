@@ -24,7 +24,7 @@ import xyz.fdt.ciolaflix.api.model.UserRole;
 import xyz.fdt.ciolaflix.shared.AccessTokenVerifier;
 import xyz.fdt.ciolaflix.shared.CurrentUser;
 
-/** JWT brevi, firmati e letti solo da questo servizio. */
+/** Short-lived JWTs, signed and read only by this service. */
 @Component
 class AccessTokens implements AccessTokenVerifier {
 
@@ -46,7 +46,7 @@ class AccessTokens implements AccessTokenVerifier {
         this.users = users;
     }
 
-    /** Rilegge il ruolo dal database, così una revoca vale al più tardi dal rinnovo successivo. */
+    /** Reads the role from the database again, so a revocation applies from the next renewal at the latest. */
     String issue(Long userId) {
         String role = users.findById(userId).orElseThrow(CurrentUser::unauthenticated).getRole().getValue();
         Instant now = Instant.now();

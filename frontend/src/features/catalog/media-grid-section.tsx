@@ -15,7 +15,7 @@ import { MAX_PAGE } from "@/lib/params";
 type MediaGridSectionProps = {
   load: () => Promise<MediaPage>;
   hrefFor: (page: number) => string;
-  /** Mostrato quando non c'è alcun risultato, neppure nella prima pagina. */
+  /** Shown when there are no results at all, not even on the first page. */
   empty?: ReactNode;
   summary?: (totalItems: number) => string;
 };

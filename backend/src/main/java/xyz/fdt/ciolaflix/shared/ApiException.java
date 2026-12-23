@@ -6,7 +6,7 @@ import org.springframework.http.HttpStatus;
 import xyz.fdt.ciolaflix.api.model.ErrorCode;
 import xyz.fdt.ciolaflix.api.model.FieldError;
 
-/** Errore previsto dal contratto. Il messaggio è pubblico: finisce nel campo {@code detail}. */
+/** An error the contract provides for. The message is public: it ends up in the {@code detail} field. */
 public class ApiException extends RuntimeException {
 
     private final HttpStatus status;

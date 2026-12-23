@@ -31,7 +31,7 @@ interface LibraryEntryRepository extends JpaRepository<LibraryEntry, LibraryEntr
             """)
     List<Saved> findAllSaved(Long userId);
 
-    /** Se la voce c'è già resta com'è, data compresa. */
+    /** If the entry already exists it stays as it is, date included. */
     @Transactional
     @Modifying
     @NativeQuery("""

@@ -9,7 +9,7 @@ import it from "../../messages/it.json";
 
 export const messages = { it, en };
 
-/** Monta un componente con gli stessi provider del layout. */
+/** Mounts a component with the same providers as the layout. */
 export function renderApp(ui: ReactNode, { locale = "it" }: { locale?: AppLocale } = {}) {
   const user = userEvent.setup();
   const view = render(ui, {

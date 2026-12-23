@@ -6,7 +6,7 @@ spring:
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
     hikari:
-      # Con REPEATABLE READ i gap lock di InnoDB mandano in deadlock scritture simultanee innocue
+      # With REPEATABLE READ, InnoDB gap locks deadlock harmless simultaneous writes
       transaction-isolation: TRANSACTION_READ_COMMITTED
   jpa:
     open-in-view: false
@@ -16,7 +16,7 @@ spring:
       hibernate.jdbc.time_zone: UTC
 server:
   port: ${PORT:8080}
-  # L'IP inoltrato conta solo se la richiesta arriva da un proxy che corrisponde a questa espressione
+  # The forwarded IP counts only if the request comes from a proxy that matches this expression
   forward-headers-strategy: native
   tomcat:
     remoteip:
@@ -35,7 +35,7 @@ logging:
     correlation: "[%X{traceId:-}] "
 ciolaflix:
   cookies:
-    # Disattivare solo in sviluppo, quando il sito non è servito in HTTPS
+    # Turn off only in development, when the site is not served over HTTPS
     secure: ${COOKIES_SECURE:true}
   session:
     jwt-secret: ${JWT_SECRET}

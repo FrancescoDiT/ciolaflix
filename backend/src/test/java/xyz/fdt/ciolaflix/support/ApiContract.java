@@ -29,7 +29,7 @@ final class ApiContract {
         ValidationReport report = VALIDATOR.validateResponse("/api/v1" + path.replaceFirst("\\?.*", ""),
                 Request.Method.valueOf(method.name()), actual.build());
         if (report.hasErrors()) {
-            throw new AssertionError(method + " " + path + " viola il contratto: "
+            throw new AssertionError(method + " " + path + " violates the contract: "
                     + SimpleValidationReportFormat.getInstance().apply(report));
         }
     }

@@ -5,7 +5,7 @@ import type { PlaybackSource } from "@/lib/api/types";
 
 const HLS_TYPE = "application/vnd.apple.mpegurl";
 
-/** Collega la sorgente al video. hls.js si scarica solo se serve e solo dove il browser non legge HLS da solo. */
+/** Connects the source to the video. hls.js is downloaded only if needed, where the browser cannot read HLS by itself. */
 export function useVideoSource(
   videoRef: RefObject<HTMLVideoElement | null>,
   { kind, url }: Pick<PlaybackSource, "kind" | "url">,

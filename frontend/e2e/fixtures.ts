@@ -7,12 +7,12 @@ const PIXEL = Buffer.from(
 );
 
 export const test = base.extend<{ errors: string[] }>({
-  // Le immagini di TMDB non servono alle prove: un punto colorato evita la rete.
+  // The tests do not need TMDB images: a coloured dot avoids the network.
   page: async ({ page }, provide) => {
     await page.route("**/_next/image?**", (route) => route.fulfill({ contentType: "image/png", body: PIXEL }));
     await provide(page);
   },
-  /** Ogni errore della pagina fa fallire la prova. I 401 di un ospite sono previsti dal contratto. */
+  /** Any page error fails the test. The contract provides for a guest's 401s. */
   errors: [
     async ({ page }, provide) => {
       const errors: string[] = [];
@@ -31,7 +31,7 @@ export const test = base.extend<{ errors: string[] }>({
 
 export { expect };
 
-/** Amministratore del mock: esiste solo lì. */
+/** The mock's administrator: exists only there. */
 export async function signInAsAdmin(page: Page, next: string) {
   await page.goto(`/it/login?next=${encodeURIComponent(next)}`);
   await page.getByLabel("Email").fill(ADMIN_EMAIL);
@@ -40,14 +40,14 @@ export async function signInAsAdmin(page: Page, next: string) {
   await expect(page).not.toHaveURL(/login/);
 }
 
-const PASSWORD = "prova-e2e-password";
+const PASSWORD = "test-e2e-password";
 
-/** Ogni prova usa un utente nuovo, così possono girare insieme. */
+/** Each test uses a new user, so they can run together. */
 export async function signUp(page: Page, next = "/"): Promise<{ email: string; password: string }> {
   const email = `e2e-${crypto.randomUUID()}@example.com`;
   await page.goto(`/it/signup?next=${encodeURIComponent(next)}`);
   await page.getByLabel("Nome", { exact: true }).fill("Ada");
-  await page.getByLabel("Cognome").fill("Esempio");
+  await page.getByLabel("Cognome").fill("Example");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Crea account" }).click();
@@ -60,7 +60,7 @@ export async function openMenuOnMobile(page: Page) {
   if (await menu.isVisible()) await menu.click();
 }
 
-/** Prima si lascia la pagina: togliere i cookie durante un caricamento produrrebbe un 401 che nessun utente vede. */
+/** Leave the page first: removing the cookies during a load would cause a 401 that no user sees. */
 export async function dropSession(page: Page) {
   await page.goto("about:blank");
   await page.context().clearCookies();

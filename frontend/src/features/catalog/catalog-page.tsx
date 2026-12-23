@@ -24,7 +24,7 @@ const COLLECTIONS = {
 const COLLECTION_NAMES = Object.keys(COLLECTIONS) as CollectionName[];
 const PATHS = { movie: "/movies", tv: "/tv" } as const;
 
-/** I filtri sono un aiuto: se i generi non arrivano, la pagina funziona lo stesso. */
+/** Filters are an aid: if the genres do not arrive, the page works all the same. */
 async function loadGenres(mediaType: MediaType): Promise<Genre[] | null> {
   try {
     return await getGenres(await getLocale(), mediaType);
@@ -58,7 +58,7 @@ export async function CatalogPage({ mediaType, searchParams }: { mediaType: Medi
   const basePath = PATHS[mediaType];
   const section = t(mediaType === "movie" ? "moviesTitle" : "tvTitle");
   const genre = genres?.find(({ id }) => id === genreId);
-  // Senza l'elenco dei generi non si può dire che uno sia sbagliato: si prova comunque.
+  // Without the genre list there is no telling whether one is wrong: try it anyway.
   const isUnknownGenre = hasGenre && (genreId === undefined || (genres !== null && !genre));
 
   const header = (title: string, intro?: string) => (

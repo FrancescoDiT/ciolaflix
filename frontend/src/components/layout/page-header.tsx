@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-/** Intestazione delle pagine senza immagine principale. */
+/** Header of pages without a main image. */
 export function PageHeader({ title, intro, children }: { title: string; intro?: string; children?: ReactNode }) {
   return (
     <header className="page-gutter pt-28 pb-8 sm:pt-32">

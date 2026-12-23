@@ -80,7 +80,7 @@ function UserTable({ users }: { users: AdminUser[] }) {
             <th scope="row" className={`${cell} font-normal`}>
               <span className="block font-semibold">{`${user.firstName} ${user.lastName}`}</span>
               <span className="block text-sm break-all text-muted-foreground">{user.email}</span>
-              {/* Su schermi stretti la colonna del ruolo non c'è: resta visibile chi è amministratore. */}
+              {/* On narrow screens there is no role column: administrators remain recognisable. */}
               {user.role === "admin" ? <span className="text-sm font-medium sm:hidden">{t("roles.admin")}</span> : null}
             </th>
             <td className={`${cell} max-sm:hidden ${user.role === "admin" ? "font-semibold" : ""}`}>{t(`roles.${user.role}`)}</td>
@@ -102,7 +102,7 @@ function Users() {
   const page = pageParam(params.get("page") ?? undefined);
   const { data, error, isPlaceholderData, refetch } = useUsers(query, page);
 
-  // Il ruolo può essere stato tolto dopo l'apertura della sessione.
+  // The role may have been removed after the session was opened.
   if (error instanceof ApiError && error.code === "FORBIDDEN") return <Forbidden />;
 
   const results = () => {

@@ -10,7 +10,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     Optional<User> findByEmail(String email);
 
-    /** Il testo va passato in minuscolo; vuoto trova tutti. */
+    /** The text must be passed in lowercase; empty matches everyone. */
     @Query("""
             select u from User u
             where locate(:text, lower(concat(u.email, ' ', u.firstName, ' ', u.lastName))) > 0

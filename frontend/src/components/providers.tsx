@@ -17,7 +17,7 @@ export function createQueryClient() {
       queries: {
         staleTime: 30_000,
         refetchOnWindowFocus: false,
-        // Riprovare serve solo per i guasti temporanei, non per le risposte 4xx.
+        // Retrying only helps with temporary failures, not with 4xx responses.
         retry: (failures, error) =>
           failures < MAX_RETRIES && !(error instanceof ApiError && error.status >= 400 && error.status < 500),
       },

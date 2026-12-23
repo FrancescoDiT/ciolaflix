@@ -15,7 +15,7 @@ import xyz.fdt.ciolaflix.support.ApiClient;
 import xyz.fdt.ciolaflix.support.IntegrationTest;
 import xyz.fdt.ciolaflix.support.TmdbStub;
 
-/** Chiama con successo ogni operazione del contratto. ApiClient convalida anche il corpo delle risposte. */
+/** Calls every operation of the contract successfully. ApiClient also validates the response bodies. */
 class ContractTest extends IntegrationTest {
 
     private interface Call {
@@ -23,9 +23,9 @@ class ContractTest extends IntegrationTest {
     }
 
     private static final String LIST = """
-            {"page":1,"total_pages":1,"total_results":1,"results":[{"id":1,"media_type":"movie","title":"Film"}]}""";
+            {"page":1,"total_pages":1,"total_results":1,"results":[{"id":1,"media_type":"movie","title":"Movie"}]}""";
 
-    /** In ordine: ogni chiamata può contare sull'effetto delle precedenti. */
+    /** In order: each call can rely on the effect of the previous ones. */
     private Map<String, Call> calls() {
         Map<String, Call> calls = new LinkedHashMap<>();
         calls.put("getCsrf", c -> c.get("/auth/csrf"));
@@ -44,7 +44,7 @@ class ContractTest extends IntegrationTest {
         calls.put("getCollection", c -> c.get("/catalog/collections/popular?mediaType=movie"));
         calls.put("getGenres", c -> c.get("/catalog/genres?mediaType=movie"));
         calls.put("discover", c -> c.get("/catalog/discover?mediaType=movie&genreId=1"));
-        calls.put("searchCatalog", c -> c.get("/catalog/search?q=film"));
+        calls.put("searchCatalog", c -> c.get("/catalog/search?q=movie"));
         calls.put("getMovie", c -> c.get("/catalog/movies/1"));
         calls.put("getTvShow", c -> c.get("/catalog/tv/1"));
         calls.put("getSeason", c -> c.get("/catalog/tv/1/seasons/1"));
@@ -71,10 +71,10 @@ class ContractTest extends IntegrationTest {
             TmdbStub.json(path, "it-IT", LIST);
         }
         TmdbStub.json("/genre/movie/list", "it-IT", "{\"genres\":[{\"id\":1,\"name\":\"Azione\"}]}");
-        TmdbStub.title("movie", 1, "Film");
-        TmdbStub.title("tv", 1, "Serie");
+        TmdbStub.title("movie", 1, "Movie");
+        TmdbStub.title("tv", 1, "Show");
         TmdbStub.json("/tv/1/season/1", "it-IT", """
-                {"season_number":1,"name":"Prima","episodes":[{"season_number":1,"episode_number":1,"name":"Uno"}]}""");
+                {"season_number":1,"name":"First","episodes":[{"season_number":1,"episode_number":1,"name":"One"}]}""");
 
         ApiClient client = new ApiClient(mvc);
         for (Map.Entry<String, Call> call : calls().entrySet()) {

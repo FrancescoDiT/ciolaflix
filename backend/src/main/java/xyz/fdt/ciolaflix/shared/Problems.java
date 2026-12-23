@@ -14,7 +14,7 @@ import tools.jackson.databind.json.JsonMapper;
 import xyz.fdt.ciolaflix.api.model.ErrorCode;
 import xyz.fdt.ciolaflix.api.model.Problem;
 
-/** Costruzione e scrittura dei Problem, dentro e fuori da Spring MVC. */
+/** Builds and writes Problems, inside and outside Spring MVC. */
 public final class Problems {
 
     private Problems() {
@@ -36,7 +36,7 @@ public final class Problems {
         mapper.writeValue(response.getOutputStream(), of(status, code, detail, request));
     }
 
-    /** Nel contratto i campi facoltativi di Problem si omettono, mentre altrove i null sono significativi. */
+    /** In the contract the optional fields of Problem are omitted, while elsewhere nulls are meaningful. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     private interface OmitNulls {
     }

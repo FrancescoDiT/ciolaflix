@@ -54,7 +54,7 @@ public class User {
         return user;
     }
 
-    /** Un nome di soli spazi supera minLength del contratto, ma non è un nome. */
+    /** A name made only of spaces passes the contract's minLength, but it is not a name. */
     public static String requireName(String field, String value) {
         if (value.isBlank()) {
             throw ApiException.invalidField(field, "NotBlank");

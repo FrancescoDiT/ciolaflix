@@ -24,7 +24,7 @@
   --border: oklch(0.18 0.02 275 / 14%);
   --input: oklch(0.18 0.02 275 / 48%);
   --ring: oklch(0.55 0.25 302);
-  /* Il gradiente del marchio come testo: su fondo chiaro servono tonalità più scure per restare leggibile. */
+  /* The brand gradient as text: on a light background it needs darker shades to stay readable. */
   --brand-text-from: var(--color-cyan-700);
   --brand-text-via: var(--color-purple-700);
   --brand-text-to: var(--color-pink-700);
@@ -98,7 +98,7 @@
   }
 }
 
-/* Riservato a logo, titolo principale e azione primaria. */
+/* Reserved for the logo, the main title and the primary action. */
 @utility text-brand {
   background-image: linear-gradient(90deg, var(--brand-text-from), var(--brand-text-via), var(--brand-text-to));
   background-clip: text;
@@ -109,13 +109,13 @@
   background-image: linear-gradient(90deg, var(--color-cyan-400), var(--color-purple-400), var(--color-pink-400));
 }
 
-/* Riservato a navbar e pannelli sovrapposti. */
+/* Reserved for the navbar and overlaid panels. */
 @utility glass {
   background-color: color-mix(in oklab, var(--background) 78%, transparent);
   backdrop-filter: blur(20px) saturate(1.4);
 }
 
-/* Sfuma in alto e in basso, così un effetto decorativo non ha bordi visibili. */
+/* Fades at the top and bottom, so a decorative effect has no visible edges. */
 @utility fade-y {
   mask-image: linear-gradient(to bottom, transparent, black 45%, transparent);
 }
@@ -124,7 +124,7 @@
   padding-inline: clamp(1rem, 4vw, 3.5rem);
 }
 
-/* Unico punto in cui si spengono le animazioni CSS. Gli effetti in JavaScript leggono la stessa preferenza. */
+/* The only place where CSS animations are turned off. JavaScript effects read the same preference. */
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

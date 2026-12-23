@@ -38,7 +38,7 @@ class TmdbClient {
         this.permits = new Semaphore(properties.maxConcurrency());
     }
 
-    /** Vuoto se TMDB non conosce la risorsa. Ogni altro problema diventa UPSTREAM_UNAVAILABLE. */
+    /** Empty if TMDB does not know the resource. Any other problem becomes UPSTREAM_UNAVAILABLE. */
     <T> Optional<T> get(String path, Locale locale, Map<String, String> params, Class<T> type, Duration ttl) {
         Map<String, String> query = new TreeMap<>(params);
         query.put("language", locale == Locale.EN ? "en-US" : "it-IT");

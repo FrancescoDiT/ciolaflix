@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { safeNext } from "@/features/session/safe-next";
 import { Link } from "@/i18n/navigation";
 
-/** Passa da accesso a registrazione senza perdere la pagina a cui tornare. */
+/** Switches between login and sign-up without losing the page to return to. */
 export function SwitchAuthLink({ to, children }: { to: "/login" | "/signup"; children: ReactNode }) {
   const next = safeNext(useSearchParams().get("next"));
   return (

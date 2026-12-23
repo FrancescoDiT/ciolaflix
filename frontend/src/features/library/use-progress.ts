@@ -10,7 +10,7 @@ import type { MediaKey, SaveProgressRequest } from "@/lib/api/types";
 import { queryKeys } from "@/lib/query-keys";
 import { useErrorMessage } from "@/lib/use-error-message";
 
-/** Avanzamento di un titolo. `data` è null per chi non ha mai iniziato a guardarlo. */
+/** Progress of a title. `data` is null for anyone who has never started watching it. */
 export function useProgress(key: MediaKey) {
   const session = useSession();
   return useQuery({
@@ -42,7 +42,7 @@ export function useProgressList(page: number) {
   });
 }
 
-/** `keepalive` lascia completare la richiesta anche se la pagina si sta chiudendo. */
+/** `keepalive` lets the request complete even if the page is closing. */
 export function saveProgress(key: MediaKey, body: SaveProgressRequest): Promise<unknown> {
   return unwrap(
     api.PUT("/me/progress/{mediaType}/{tmdbId}", {

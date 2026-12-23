@@ -15,7 +15,7 @@ import xyz.fdt.ciolaflix.api.model.LoginRequest;
 import xyz.fdt.ciolaflix.api.model.SignupRequest;
 import xyz.fdt.ciolaflix.shared.ApiException;
 
-/** InnoDB può scegliere come vittima di un deadlock una scrittura legittima: in quel caso si ripete la transazione. */
+/** InnoDB may pick a legitimate write as the victim of a deadlock: in that case the transaction is repeated. */
 @Service
 @Retryable(includes = PessimisticLockingFailureException.class, maxRetries = 4, delay = 20, jitter = 20)
 class AuthService {
@@ -51,7 +51,7 @@ class AuthService {
         return new Session(user, refreshTokens.open(user.getId(), false));
     }
 
-    /** Il confronto con l'hash avviene anche per email ignote, così i tempi non rivelano quali esistono. */
+    /** The hash comparison also runs for unknown emails, so timing does not reveal which ones exist. */
     @Transactional
     public Session login(LoginRequest request) {
         User user = users.findByEmail(normalize(request.getEmail())).orElse(null);

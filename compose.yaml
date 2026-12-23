@@ -1,4 +1,4 @@
-# Sistema completo: cp .env.example .env, compilarlo, poi docker compose up --build --wait
+# Full system: cp .env.example .env, fill it in, then docker compose up --build --wait
 name: ciolaflix
 services:
   db:
@@ -22,7 +22,7 @@ services:
   backend:
     build: { context: ., dockerfile: backend/Dockerfile }
     restart: unless-stopped
-    # Il tempo di completare le richieste in corso
+    # Time to complete in-flight requests
     stop_grace_period: 35s
     environment:
       DB_URL: jdbc:mariadb://db:3306/ciolaflix
@@ -34,8 +34,8 @@ services:
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       PLAYBACK_MANIFEST: ${PLAYBACK_MANIFEST:-}
-      # Reti private: il backend non è pubblicato, quindi a parlargli è solo il proxy, che non inoltra IP dichiarati
-      # dai client
+      # Private networks: the backend is not published, so only the proxy talks to it, and the proxy does not
+      # forward IPs declared by clients
       TRUSTED_PROXIES: '10\..+|192\.168\..+|172\.(1[6-9]|2[0-9]|3[01])\..+'
     volumes:
       - ${MEDIA_DIR:-media}:/media:ro

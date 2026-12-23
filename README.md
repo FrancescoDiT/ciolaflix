@@ -1,65 +1,63 @@
 # Ciolaflix
 
-Catalogo di film e serie TV, in italiano e in inglese: ricerca, preferiti, lista da vedere, trailer ufficiali e ripresa
-della visione per i file di cui il gestore ha i diritti.
+A catalogue of movies and TV shows, in Italian and English: search, favourites, watchlist, official trailers, and resumable
+playback for the files the operator has rights to.
 
 - **Frontend**: Next.js, TypeScript, Tailwind, shadcn/ui
-- **Backend**: Spring Boot, Java 25, Spring Security con JWT, MariaDB
-- **Contratto**: OpenAPI, da cui si generano i tipi di entrambi
+- **Backend**: Spring Boot, Java 25, Spring Security with JWT, MariaDB
+- **Contract**: OpenAPI, from which the types of both sides are generated
 
-## Avvio
+## Startup
 
-Servono Docker con Compose e un token di lettura gratuito di
-[TMDB](https://www.themoviedb.org/settings/api).
+You need Docker with Compose and a free read token from [TMDB](https://www.themoviedb.org/settings/api).
 
 ```bash
 cp .env.example .env
 ```
 
-Inserire i valori in `.env`, poi:
+Fill in the values in `.env`, then:
 
 ```bash
 docker compose up --build --wait
 ```
 
-Il sito è su <http://localhost:8088>. Per vedere gli utenti registrati serve un amministratore: impostare
-`ADMIN_EMAIL` e `ADMIN_PASSWORD` prima dell'avvio, accedere e aprire "Utenti" dal menu dell'account.
+The site is on <http://localhost:8088>. Seeing the registered users requires an administrator: set `ADMIN_EMAIL` and
+`ADMIN_PASSWORD` before starting, log in and open "Users" from the account menu.
 
-In produzione il sito va messo dietro un proxy che gestisce HTTPS: togliere `COOKIES_SECURE=false` e impostare
-`OUTER_PROXY`.
+In production, put the site behind a proxy that handles HTTPS: remove `COOKIES_SECURE=false` and set `OUTER_PROXY`.
 
-### File propri
+### Your own files
 
-Senza configurazione si vedono solo i trailer. Per i file di cui si hanno i diritti:
+Without configuration only trailers are available. For files you have the rights to:
 
-1. mettere i video in una cartella e indicarla con `MEDIA_DIR`;
-2. aggiungervi `playback.yaml`, sul modello di [`backend/playback.example.yaml`](backend/playback.example.yaml), con
-   indirizzi come `/media/film.mp4`;
-3. impostare `PLAYBACK_MANIFEST=/media/playback.yaml` e riavviare.
+1. put the videos in a folder and point `MEDIA_DIR` to it;
+2. add a `playback.yaml` there, modelled on [`backend/playback.example.yaml`](backend/playback.example.yaml), with
+   addresses such as `/media/film.mp4`;
+3. set `PLAYBACK_MANIFEST=/media/playback.yaml` and restart.
 
-## Struttura
+## Structure
 
-| Cartella | Contenuto |
+| Folder | Contents |
 | --- | --- |
-| [`contracts/`](contracts/README.md) | Contratto OpenAPI, unica fonte di verità |
+| [`contracts/`](contracts/README.md) | OpenAPI contract, the single source of truth |
 | [`backend/`](backend/README.md) | API |
-| [`frontend/`](frontend/README.md) | Interfaccia |
+| [`frontend/`](frontend/README.md) | Interface |
 | `infra/` | Reverse proxy |
-| `e2e/` | Prove sul sistema completo |
+| `e2e/` | Tests on the full system |
 
-## Prove
+## Tests
 
 ```bash
 ./e2e/run.sh
 ```
 
-Avvia un sistema temporaneo con TMDB simulato, esegue le prove due volte e lo elimina. Serve solo Docker. Le prove di
-ciascun lato sono descritte nei rispettivi README.
+It starts a temporary system with a simulated TMDB, runs the tests twice and removes it. Only Docker is needed. The tests
+for each side are described in their READMEs.
 
-## Crediti e licenze
+## Credits and licences
 
-Dati e immagini dei titoli provengono da TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.
+Title data and images come from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.
 
-Le licenze dei componenti inclusi nel frontend sono in
-[`frontend/THIRD_PARTY_NOTICES.md`](frontend/THIRD_PARTY_NOTICES.md). Il codice di questo repository non ha una licenza
-aperta: tutti i diritti sono riservati.
+The licences of the components included in the frontend are in
+[`frontend/THIRD_PARTY_NOTICES.md`](frontend/THIRD_PARTY_NOTICES.md). The code in this repository has no open licence: all
+rights are reserved.

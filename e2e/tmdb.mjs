@@ -1,11 +1,11 @@
-// TMDB simulato: stesso formato delle risposte vere, pochi titoli, nessuna immagine da scaricare.
+// Simulated TMDB: same format as the real responses, few titles, no images to download.
 import { createServer } from "node:http";
 
 const text = (it, en) => ({ it, en });
 const TITLES = [
   { type: "movie", id: 603, name: text("Matrix", "The Matrix"), plot: text("Un hacker scopre la verità.", "A hacker learns the truth."), date: "1999-03-31" },
   { type: "movie", id: 155, name: text("Il cavaliere oscuro", "The Dark Knight"), plot: text("", "Batman faces the Joker."), date: "2008-07-16" },
-  // Stesso numero di Matrix: TMDB numera film e serie separatamente
+  // Same number as The Matrix: TMDB numbers movies and TV shows separately
   { type: "tv", id: 603, name: text("Serie seicentotre", "Show six-oh-three"), plot: text("Una serie.", "A show."), date: "2001-01-01" },
   { type: "tv", id: 1396, name: text("Breaking Bad", "Breaking Bad"), plot: text("Un professore di chimica.", "A chemistry teacher."), date: "2008-01-20" },
 ];
@@ -37,7 +37,7 @@ function detail(title, language) {
     runtime: title.type === "movie" ? 136 : undefined,
     created_by: [],
     seasons: title.type === "tv" ? [{ season_number: 1, name: "1", episode_count: 2 }] : undefined,
-    credits: { cast: [{ name: "Interprete", character: "Ruolo", profile_path: null }], crew: [] },
+    credits: { cast: [{ name: "Performer", character: "Role", profile_path: null }], crew: [] },
     similar: page([]),
     videos: { results: [] },
   };

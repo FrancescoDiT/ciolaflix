@@ -2,7 +2,7 @@ import type { AppLocale } from "@/lib/api/types";
 
 const KEY = "ciolaflix.chosen-locale";
 
-/** Lingua scelta a mano in questa visita. Dura quanto la scheda e non contiene dati personali. */
+/** Language chosen by hand during this visit. It lasts as long as the tab and holds no personal data. */
 export function chosenLocale(): AppLocale | null {
   try {
     const value = window.sessionStorage.getItem(KEY);
@@ -16,6 +16,6 @@ export function rememberChosenLocale(locale: AppLocale) {
   try {
     window.sessionStorage.setItem(KEY, locale);
   } catch {
-    // Archiviazione disattivata: la scelta resta nel cookie della lingua.
+    // Storage disabled: the choice stays in the language cookie.
   }
 }

@@ -1,12 +1,12 @@
-# Componenti di terze parti copiati nel repository
+# Third-party components copied into the repository
 
-Le dipendenze installate con npm portano la propria licenza in `node_modules`. Qui sono elencati solo i file copiati.
+Dependencies installed with npm carry their own licence in `node_modules`. Only copied files are listed here.
 
 ## React Bits
 
-`src/components/react-bits/aurora.tsx` e `src/components/react-bits/spotlight-card.tsx` derivano da
-[React Bits](https://www.reactbits.dev) e sono stati ridotti. Si possono usare in questo sito, non rivendere né
-ridistribuire come libreria di componenti.
+`src/components/react-bits/aurora.tsx` and `src/components/react-bits/spotlight-card.tsx` derive from
+[React Bits](https://www.reactbits.dev) and have been cut down. They may be used in this site, but not resold or
+redistributed as a component library.
 
 > MIT + Commons Clause License Condition v1.0
 >
@@ -30,14 +30,14 @@ ridistribuire come libreria di componenti.
 
 ## shadcn/ui
 
-`src/components/ui` deriva da [shadcn/ui](https://ui.shadcn.com), licenza MIT, Copyright (c) 2023 shadcn.
+`src/components/ui` derives from [shadcn/ui](https://ui.shadcn.com), MIT licence, Copyright (c) 2023 shadcn.
 
-## Caratteri
+## Typefaces
 
-`src/fonts` contiene Big Shoulders e Figtree, licenza SIL Open Font License 1.1. I testi delle licenze sono nella stessa
-cartella.
+`src/fonts` contains Big Shoulders and Figtree, under the SIL Open Font License 1.1. The licence texts are in the same
+folder.
 
 ## TMDB
 
-`public/tmdb.svg` è il logo ufficiale di [TMDB](https://www.themoviedb.org/about/logos-attribution), usato per
-l'attribuzione richiesta dalle condizioni della loro API.
+`public/tmdb.svg` is the official [TMDB](https://www.themoviedb.org/about/logos-attribution) logo, used for the
+attribution required by the terms of their API.

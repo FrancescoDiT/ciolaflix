@@ -11,7 +11,7 @@ function Status() {
   return <p>{useSession().status}</p>;
 }
 
-it("una parte attivata tardi parte dallo stesso stato del server, poi mostra la sessione già nota", async () => {
+it("a part activated late starts from the server's state, then shows the session already known", async () => {
   mockApi();
   const app = (client: QueryClient) => (
     <QueryClientProvider client={client}>

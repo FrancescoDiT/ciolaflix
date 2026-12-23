@@ -9,7 +9,7 @@ import { ApiError } from "@/lib/api/errors";
 import { getTrending } from "@/lib/api/server";
 import { mediaHref } from "@/lib/media-href";
 
-/** Primo titolo di tendenza che ha uno sfondo. Usa la stessa chiamata della riga delle tendenze. */
+/** First trending title that has a backdrop. It uses the same call as the trending row. */
 export async function FeaturedHero() {
   const [t, tMedia, locale] = await Promise.all([getTranslations("home"), getTranslations("media"), getLocale()]);
   const trending = await getTrending(locale).catch((error: unknown) => {

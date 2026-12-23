@@ -1,8 +1,8 @@
 import { TmdbImage } from "./tmdb-image";
 
 /**
- * Sfondo della parte alta di home e scheda. Le sfumature usano il colore della pagina, quindi il testo sopra resta
- * leggibile nei due temi con qualsiasi immagine.
+ * Backdrop for the top of the home and title pages. The fades use the page colour, so the text above stays readable in
+ * both themes with any image.
  */
 export function Backdrop({ path }: { path: string | null }) {
   return (

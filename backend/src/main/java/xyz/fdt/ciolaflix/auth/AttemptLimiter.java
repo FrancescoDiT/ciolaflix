@@ -8,7 +8,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 import xyz.fdt.ciolaflix.shared.ApiException;
 
-/** Finestra fissa in memoria: basta per una sola istanza, un riavvio azzera i contatori. */
+/** Fixed in-memory window: enough for a single instance; a restart resets the counters. */
 @Component
 public class AttemptLimiter {
 
@@ -27,7 +27,7 @@ public class AttemptLimiter {
         this.windows = Caffeine.newBuilder().expireAfterWrite(limits.window()).maximumSize(100_000).build();
     }
 
-    /** L'account è limitato per coppia email e IP, così un estraneo non può bloccare l'accesso altrui. */
+    /** Accounts are limited per email and IP pair, so a stranger cannot lock someone else out. */
     void beforeLogin(String ip, String email) {
         count("login-ip:" + ip, limits.loginPerIp());
         count(accountKey(ip, email), limits.loginPerAccount());

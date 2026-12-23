@@ -9,7 +9,7 @@ import type { AppLocale, CollectionName, MediaType } from "./types";
 const CATALOG_REVALIDATE_SECONDS = 600;
 const TIMEOUT_MS = 10_000;
 
-/** Indirizzo interno e tempo massimo, uguali per tutte le chiamate dal server. */
+/** Internal address and time limit, the same for every call from the server. */
 export function backendRequest(cacheOptions: RequestInit) {
   return {
     baseUrl: `${process.env.BACKEND_INTERNAL_URL ?? "http://localhost:8080"}/api/v1`,
@@ -18,15 +18,15 @@ export function backendRequest(cacheOptions: RequestInit) {
 }
 
 /**
- * Client del solo catalogo pubblico: non riceve né inoltra i cookie dell'utente, così una risposta in cache non può
- * contenere dati personali.
+ * Client for the public catalogue only: it neither receives nor forwards the user's cookies, so a cached response cannot
+ * contain personal data.
  */
 const catalogClient = (cacheOptions: RequestInit) => createClient<paths>(backendRequest(cacheOptions));
 
 const cached = () => catalogClient({ next: { revalidate: CATALOG_REVALIDATE_SECONDS } });
 const uncached = () => catalogClient({ cache: "no-store" });
 
-// cache() evita di ripetere la stessa chiamata fra generateMetadata e pagina.
+// cache() avoids repeating the same call between generateMetadata and the page.
 export const getTrending = cache((locale: AppLocale, mediaType?: MediaType, page = 1) =>
   unwrap(cached().GET("/catalog/trending", { params: { query: { locale, mediaType, page } } })),
 );
@@ -68,7 +68,7 @@ export const getSeason = cache((locale: AppLocale, tmdbId: number, seasonNumber:
   ),
 );
 
-// Mai in cache: l'indirizzo di un file può essere temporaneo.
+// Never cached: a file's address may be temporary.
 export const getPlayback = cache(
   (locale: AppLocale, mediaType: MediaType, tmdbId: number, seasonNumber?: number, episodeNumber?: number) =>
     unwrap(

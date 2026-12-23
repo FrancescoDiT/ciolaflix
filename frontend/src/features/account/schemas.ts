@@ -1,7 +1,7 @@
 import type { useTranslations } from "next-intl";
 import { z } from "zod";
 
-/** Limiti del contratto. Un test li confronta con contracts/openapi.yaml. */
+/** Limits from the contract. A test compares them with contracts/openapi.yaml. */
 export const LIMITS = { email: 254, passwordMin: 8, passwordMaxBytes: 72, name: 80 } as const;
 
 type Translate = ReturnType<typeof useTranslations<"validation">>;
@@ -23,7 +23,7 @@ const nameField = (t: Translate) =>
     .min(1, t("required"))
     .max(LIMITS.name, t("tooLong", { max: LIMITS.name }));
 
-// BCrypt considera solo i primi 72 byte: una lettera accentata ne occupa due.
+// BCrypt considers only the first 72 bytes: an accented letter takes two.
 const fitsBcrypt = (value: string) => byteLength(value) <= LIMITS.passwordMaxBytes;
 
 export const loginSchema = (t: Translate) =>

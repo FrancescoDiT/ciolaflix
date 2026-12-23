@@ -15,13 +15,13 @@ import xyz.fdt.ciolaflix.api.model.TvShowDetail;
 
 final class TmdbMapper {
 
-    /** TMDB rifiuta le pagine successive, anche quando ne dichiara di più. */
+    /** TMDB rejects later pages, even when it declares more of them. */
     private static final int MAX_PAGES = 500;
 
     private TmdbMapper() {
     }
 
-    /** Con {@code type} null il tipo arriva da ogni risultato, e le persone si scartano. */
+    /** With a null {@code type} the type comes from each result, and people are discarded. */
     static MediaPage page(Tmdb.Page page, MediaType type) {
         return new MediaPage(summaries(page, type), page.page(), Math.min(page.totalPages(), MAX_PAGES),
                 page.totalResults());
@@ -96,7 +96,7 @@ final class TmdbMapper {
         return date != null && date.matches("\\d{4}-.*") ? Integer.valueOf(date.substring(0, 4)) : null;
     }
 
-    /** TMDB usa 0 per le durate ignote. */
+    /** TMDB uses 0 for unknown durations. */
     private static Integer positiveOrNull(Integer value) {
         return value == null || value <= 0 ? null : value;
     }

@@ -14,7 +14,7 @@ vi.mock("next/navigation", async (importOriginal) => ({
 }));
 
 if (typeof window !== "undefined") {
-  // Funzioni del browser che jsdom non ha.
+  // Browser functions that jsdom lacks.
   window.matchMedia = (query) =>
     Object.assign(new EventTarget(), {
       matches: false,

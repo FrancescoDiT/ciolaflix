@@ -2,7 +2,7 @@ import { cn } from "cn";
 import { StarIcon } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 
-/** Zero significa che nessuno ha ancora votato: in quel caso non si mostra nulla. */
+/** Zero means nobody has voted yet: in that case nothing is shown. */
 export function RatingBadge({ value, className }: { value: number; className?: string }) {
   const t = useTranslations("media");
   const format = useFormatter();

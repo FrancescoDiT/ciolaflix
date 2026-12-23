@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
 
-/** L'icona dipende dal CSS, quindi è giusta già nel primo disegno della pagina. */
+/** The icon depends on CSS, so it is right from the first paint of the page. */
 export function ThemeToggle() {
   const t = useTranslations("theme");
   const { resolvedTheme, setTheme } = useTheme();

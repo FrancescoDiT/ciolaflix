@@ -11,8 +11,8 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
-/** Si comporta come un browser: conserva i cookie e copia XSRF-TOKEN nell'header delle scritture. Ogni
- * risposta deve rispettare il contratto. */
+/** Behaves like a browser: keeps cookies and copies XSRF-TOKEN into the header of writes. Every
+ * response must honour the contract. */
 public class ApiClient {
 
     private final MockMvc mvc;

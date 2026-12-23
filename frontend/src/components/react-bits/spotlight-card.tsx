@@ -1,6 +1,6 @@
 "use client";
 
-// Da React Bits (SpotlightCard, variante TS-TW), ridotto a ciò che serve qui. Licenza in THIRD_PARTY_NOTICES.md.
+// From React Bits (SpotlightCard, TS-TW variant), cut down to what is needed here. Licence in THIRD_PARTY_NOTICES.md.
 
 import { cn } from "cn";
 import { useEffect, useRef, type ReactNode } from "react";
@@ -10,7 +10,7 @@ const SMOOTHING_SECONDS = 0.08;
 const EDGE_MASK =
   "p-px [mask:linear-gradient(#000_0_0)_content-box_exclude,linear-gradient(#000_0_0)]";
 
-/** Pannello con una luce che segue il puntatore o l'elemento che ha il focus. La luce non porta informazioni. */
+/** Panel with a light that follows the pointer or the focused element. The light carries no information. */
 export default function SpotlightCard({ children, className }: { children: ReactNode; className?: string }) {
   const rootRef = useRef<HTMLDivElement>(null);
 

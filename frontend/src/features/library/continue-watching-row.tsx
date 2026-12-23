@@ -5,7 +5,7 @@ import { MediaRow } from "@/components/media/media-row";
 import { ProgressCard } from "./progress-card";
 import { useProgressList } from "./use-progress";
 
-/** Solo per chi ha una sessione e qualcosa da riprendere. Se l'elenco non si carica, la home resta com'è. */
+/** Only for users with a session and something to resume. If the list does not load, the home page stays as it is. */
 export function ContinueWatchingRow() {
   const t = useTranslations("home");
   const { data } = useProgressList(1);

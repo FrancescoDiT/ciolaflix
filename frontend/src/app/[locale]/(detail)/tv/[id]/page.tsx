@@ -24,7 +24,7 @@ async function loadShow(params: Props["params"]) {
   return orNotFound(getTvShow(await getLocale(), tmdbId));
 }
 
-/** null quando la stagione non si carica: il resto della scheda si vede comunque. */
+/** null when the season does not load: the rest of the page is shown anyway. */
 async function loadSeason(...args: Parameters<typeof getSeason>) {
   try {
     return await getSeason(...args);
@@ -49,7 +49,7 @@ export default async function TvShowPage({ params, searchParams }: Props) {
   const { media, creators } = show;
   const key = { mediaType: "tv", tmdbId: media.tmdbId } as const;
 
-  // Una stagione che non esiste nell'indirizzo equivale a non averla indicata.
+  // A season in the address that does not exist counts as not having given one.
   const seasons = orderSeasons(show.seasons);
   const requested = seasons.find(({ seasonNumber }) => seasonNumber === nonNegativeInt(query.season));
   const current = requested ?? seasons[0];
@@ -75,7 +75,7 @@ export default async function TvShowPage({ params, searchParams }: Props) {
       <div>
         {isPlaying && source ? (
           <Player
-            // Un altro episodio è un'altra visione: il player riparte da zero.
+            // Another episode is another viewing: the player starts from scratch.
             key={episodeRef ? `${episodeRef.seasonNumber}-${episodeRef.episodeNumber}` : "trailer"}
             media={key}
             title={playingEpisode ? `${media.title}, ${playingEpisode.title}` : media.title}

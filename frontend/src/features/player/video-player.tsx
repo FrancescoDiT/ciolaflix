@@ -109,7 +109,7 @@ export function VideoPlayer({ media, episode, source, backdropPath, next }: Vide
   };
 
   const play = () => {
-    // Il rifiuto arriva quando il browser blocca l'avvio: i comandi restano in pausa e l'utente può riprovare.
+    // The rejection comes when the browser blocks playback: the controls stay paused and the user can try again.
     videoRef.current?.play().catch(() => setIsPlaying(false));
   };
 
@@ -118,7 +118,7 @@ export function VideoPlayer({ media, episode, source, backdropPath, next }: Vide
     if ((videoRef.current?.readyState ?? 0) >= HTMLMediaElement.HAVE_METADATA) seekTo(seconds);
     setPhase("started");
     play();
-    // Il pulsante premuto scompare: il focus passa al player, così la tastiera continua a funzionare.
+    // The pressed button disappears: focus moves to the player, so the keyboard keeps working.
     containerRef.current?.focus({ preventScroll: true });
   };
 
@@ -146,7 +146,7 @@ export function VideoPlayer({ media, episode, source, backdropPath, next }: Vide
     const video = videoRef.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null;
     if (document.fullscreenElement) void document.exitFullscreen();
     else if (containerRef.current?.requestFullscreen) containerRef.current.requestFullscreen().catch(() => undefined);
-    // Su iPhone solo l'elemento video può andare a schermo intero.
+    // On iPhone only the video element can go full screen.
     else video?.webkitEnterFullscreen?.();
   };
 
@@ -171,7 +171,7 @@ export function VideoPlayer({ media, episode, source, backdropPath, next }: Vide
   };
 
   const onVideoClick = (event: MouseEvent) => {
-    // Con il tocco il primo gesto serve a mostrare i comandi, non a mettere in pausa.
+    // With touch, the first gesture shows the controls rather than pausing.
     if ((event.nativeEvent as PointerEvent).pointerType !== "touch") togglePlay();
   };
 
@@ -220,7 +220,7 @@ export function VideoPlayer({ media, episode, source, backdropPath, next }: Vide
           setPhase("ended");
         }}
         onError={(event) => {
-          // Togliere l'indirizzo alla chiusura genera un errore che non riguarda l'utente.
+          // Removing the address on close raises an error that does not concern the user.
           if (event.currentTarget.hasAttribute("src")) fail();
         }}
       />

@@ -14,8 +14,8 @@ import java.util.function.Supplier;
 import org.springframework.stereotype.Component;
 
 /**
- * Cache delle risposte di TMDB. È asincrona perché una risposta lenta non blocchi le altre chiavi. Gli errori non
- * restano in cache; i titoli inesistenti sì, per poco.
+ * Cache of the TMDB responses. It is asynchronous so that a slow response does not block other keys. Errors are not
+ * cached; titles that do not exist are, briefly.
  */
 @Component
 public class TmdbCache {
@@ -34,7 +34,7 @@ public class TmdbCache {
             .expireAfter(Expiry.<Key, Entry>creating((key, entry) -> entry.ttl()))
             .buildAsync();
 
-    @SuppressWarnings("unchecked") // ogni chiave è sempre associata allo stesso tipo da TmdbClient
+    @SuppressWarnings("unchecked") // TmdbClient always associates each key with the same type
     <T> Optional<T> get(Key key, Duration ttl, Supplier<Optional<T>> loader) {
         try {
             return (Optional<T>) cache.get(key, (k, unused) -> CompletableFuture.supplyAsync(() -> {

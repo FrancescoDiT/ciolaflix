@@ -11,7 +11,7 @@ import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
 
-/** TMDB simulato. Ciò che non è stato preparato risponde 404, come un titolo inesistente. */
+/** Simulated TMDB. Anything not prepared answers 404, like a title that does not exist. */
 public final class TmdbStub {
 
     private static final WireMockServer SERVER = new WireMockServer(WireMockConfiguration.options().dynamicPort());
@@ -40,7 +40,7 @@ public final class TmdbStub {
                 .withHeader("Authorization", equalTo("Bearer test-token")).willReturn(response));
     }
 
-    /** Un titolo minimo in entrambe le lingue. */
+    /** A minimal title in both languages. */
     public static void title(String type, long id, String name) {
         String field = type.equals("movie") ? "title" : "name";
         for (String language : new String[] {"it-IT", "en-US"}) {

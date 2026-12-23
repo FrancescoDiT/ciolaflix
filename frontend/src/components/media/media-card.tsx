@@ -9,16 +9,16 @@ import { TmdbImage } from "./tmdb-image";
 
 type MediaCardProps = {
   media: MediaSummary;
-  /** Destinazione diversa dalla scheda, per esempio l'episodio da riprendere. */
+  /** Destination other than the title page, for example the episode to resume. */
   href?: string;
-  /** Riga sotto il titolo, al posto di tipo e anno. */
+  /** Line under the title, in place of type and year. */
   caption?: string;
-  /** Avanzamento da 0 a 100. */
+  /** Progress from 0 to 100. */
   progress?: number;
   extraAction?: ReactNode;
 };
 
-/** Il titolo è il link, esteso a tutta la scheda. I pulsanti restano fuori dal link e compaiono anche con la tastiera. */
+/** The title is the link, stretched over the whole card. The buttons stay outside it and appear with the keyboard too. */
 export function MediaCard({ media, href, caption, progress, extraAction }: MediaCardProps) {
   const t = useTranslations("media");
   return (

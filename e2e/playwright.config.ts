@@ -5,7 +5,7 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: true,
   workers: 4,
-  // Un fallimento intermittente qui è un difetto da capire, non da ripetere.
+  // An intermittent failure here is a flaw to understand, not to retry.
   retries: 0,
   reporter: [["list"], ["html", { open: "never" }]],
   use: {

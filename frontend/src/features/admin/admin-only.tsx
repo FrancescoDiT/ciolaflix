@@ -25,7 +25,7 @@ export function Forbidden() {
   );
 }
 
-/** Un ospite va al login; chi non è amministratore vede un rifiuto e nessuna richiesta riservata parte. */
+/** A guest goes to the login page; a non-administrator sees a refusal and no restricted request is sent. */
 export function AdminOnly({ children }: { children: ReactNode }) {
   return <ProtectedPage>{(user) => (user.role === "admin" ? children : <Forbidden />)}</ProtectedPage>;
 }

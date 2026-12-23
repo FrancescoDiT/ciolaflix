@@ -4,7 +4,7 @@ import type { FieldValues, Path, UseFormReturn } from "react-hook-form";
 import { ApiError } from "@/lib/api/errors";
 import { useErrorMessage, useRuleMessage } from "@/lib/use-error-message";
 
-/** Porta gli errori del server sui campi quando li indicano, altrimenti in cima al modulo. */
+/** Puts server errors on the fields when they name them, otherwise at the top of the form. */
 export function useServerErrors<Values extends FieldValues>(form: UseFormReturn<Values>, fields: Path<Values>[]) {
   const errorMessage = useErrorMessage();
   const ruleMessage = useRuleMessage();

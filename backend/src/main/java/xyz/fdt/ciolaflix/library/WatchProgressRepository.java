@@ -16,7 +16,7 @@ interface WatchProgressRepository extends JpaRepository<WatchProgress, WatchProg
     record Watched(Media media, WatchProgress progress) {
     }
 
-    /** Oltre il 95% il titolo si considera finito. */
+    /** Past 95% the title counts as finished. */
     @Query("""
             select new xyz.fdt.ciolaflix.library.WatchProgressRepository$Watched(m, p)
             from WatchProgress p join Media m on m.id = p.mediaId

@@ -1,6 +1,6 @@
 "use client";
 
-// Da React Bits (Aurora, variante TS-TW), ridotto a ciò che serve qui. Licenza in THIRD_PARTY_NOTICES.md.
+// From React Bits (Aurora, TS-TW variant), cut down to what is needed here. Licence in THIRD_PARTY_NOTICES.md.
 
 import { useEffect, useRef } from "react";
 
@@ -11,9 +11,9 @@ const MAX_STOPS = 3;
 const MAX_LAYERS = 2;
 const INTRO_SECONDS = 2.4;
 const SPEED = 0.8;
-/** L'effetto è sfocato per natura: a mezza risoluzione è identico e costa un quarto. */
+/** The effect is blurry by nature: at half resolution it looks identical and costs a quarter. */
 const PIXEL_RATIO = 0.5;
-// cyan-400, purple-400 e pink-400 in sRGB.
+// cyan-400, purple-400 and pink-400 in sRGB.
 const STOPS: Rgb[] = [
   [0, 0.827, 0.949],
   [0.761, 0.478, 1],
@@ -211,7 +211,7 @@ function paletteOf(stops: Rgb[]): Float32Array {
   return palette;
 }
 
-/** Velo luminoso nei colori del marchio. Decorativo: si ferma fuori vista e con prefers-reduced-motion. */
+/** Glowing veil in the brand colours. Decorative: it stops when out of view and with prefers-reduced-motion. */
 export default function Aurora({ className }: { className?: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 

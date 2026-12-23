@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 
-/** Stato della navigazione nei test, al posto del router di Next.js. */
+/** Navigation state in tests, in place of the Next.js router. */
 export const navigation = {
   pathname: "/it",
   searchParams: new URLSearchParams(),

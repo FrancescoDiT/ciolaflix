@@ -5,10 +5,10 @@ import xyz.fdt.ciolaflix.api.model.Locale;
 import xyz.fdt.ciolaflix.api.model.MediaType;
 import xyz.fdt.ciolaflix.api.model.PlaybackSource;
 
-/** Origine di sorgenti riproducibili. Vince la prima, in ordine di {@code @Order}, che ne trova una. */
+/** Provides playable sources. The first one to find a source, in {@code @Order} order, wins. */
 interface PlaybackProvider {
 
-    /** Stagione ed episodio sono null per i film e per una serie nel suo insieme. */
+    /** Season and episode are null for movies and for a TV show as a whole. */
     record Target(MediaType mediaType, long tmdbId, Integer season, Integer episode) {
     }
 

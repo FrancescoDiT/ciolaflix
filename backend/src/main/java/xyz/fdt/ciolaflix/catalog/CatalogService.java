@@ -85,7 +85,7 @@ public class CatalogService {
         return title(type, id, Locale.IT).isPresent();
     }
 
-    /** Metadati di più titoli. Quelli che TMDB non conosce più mancano dal risultato. */
+    /** Metadata of several titles. Those TMDB no longer knows are missing from the result. */
     public Map<MediaKey, MediaSummary> summaries(Collection<MediaKey> keys, Locale locale) {
         Map<MediaKey, Future<Optional<MediaSummary>>> pending = new HashMap<>();
         Map<MediaKey, MediaSummary> found = new HashMap<>();
@@ -98,7 +98,7 @@ public class CatalogService {
         return found;
     }
 
-    /** Chiave YouTube del trailer ufficiale nella lingua richiesta, altrimenti in inglese. */
+    /** YouTube key of the official trailer in the requested language, otherwise in English. */
     public Optional<String> trailerKey(MediaType type, long id, Locale locale) {
         Tmdb.Title title = title(type, id, locale).orElseThrow(CatalogService::unknownTitle);
         List<Tmdb.Video> trailers = title.videos() == null ? List.of() : title.videos().results().stream()
@@ -122,7 +122,7 @@ public class CatalogService {
                 "include_video_language", locale == Locale.EN ? "en" : "it,en"), Tmdb.Title.class, DETAILS);
     }
 
-    /** Se manca la trama italiana si usa quella inglese; se non si ottiene nemmeno quella, resta vuota. */
+    /** If the Italian overview is missing the English one is used; if that cannot be obtained either, it stays empty. */
     private String overview(Tmdb.Title title, MediaType type, Locale locale) {
         if (locale == Locale.EN || (title.overview() != null && !title.overview().isBlank())) {
             return title.overview();

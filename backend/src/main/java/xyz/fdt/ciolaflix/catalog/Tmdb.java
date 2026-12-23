@@ -3,7 +3,7 @@ package xyz.fdt.ciolaflix.catalog;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
 
-/** Le sole parti delle risposte TMDB che servono. Le liste assenti diventano vuote. */
+/** Only the parts of the TMDB responses that are needed. Missing lists become empty. */
 final class Tmdb {
 
     private Tmdb() {
@@ -17,7 +17,7 @@ final class Tmdb {
         }
     }
 
-    /** Film o serie, sia nelle liste sia nel dettaglio: i campi che non riguardano il caso sono null. */
+    /** Movie or TV show, in lists and in the detail alike: fields that do not apply are null. */
     record Title(long id, String title, String name, @JsonProperty("original_title") String originalTitle,
             @JsonProperty("original_name") String originalName, String overview,
             @JsonProperty("poster_path") String posterPath, @JsonProperty("backdrop_path") String backdropPath,
@@ -44,7 +44,7 @@ final class Tmdb {
         }
     }
 
-    /** Ridotti subito a ciò che si mostra, perché restano in cache per ore. */
+    /** Reduced at once to what is shown, because they stay in the cache for hours. */
     record Credits(List<Cast> cast, List<Crew> crew) {
 
         Credits {

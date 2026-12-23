@@ -1,6 +1,6 @@
 type CspOptions = { nonce: string; mediaOrigins?: string; development?: boolean };
 
-/** Accetta solo origini complete, così un valore errato non può aggiungere altre direttive. */
+/** Accepts only full origins, so a wrong value cannot add other directives. */
 function parseOrigins(value = ""): string[] {
   return value.split(/\s+/).filter((origin) => /^https?:\/\/[a-z0-9.-]+(:\d+)?$/i.test(origin));
 }
@@ -10,7 +10,7 @@ export function contentSecurityPolicy({ nonce, mediaOrigins, development = false
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],
     "script-src": ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", ...(development ? ["'unsafe-eval'"] : [])],
-    // Gli attributi style di React e di Radix non possono avere un nonce.
+    // The style attributes of React and Radix cannot carry a nonce.
     "style-src": ["'self'", "'unsafe-inline'"],
     "img-src": ["'self'", "data:", "blob:", "https://image.tmdb.org"],
     "font-src": ["'self'"],

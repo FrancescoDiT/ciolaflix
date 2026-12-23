@@ -7,8 +7,8 @@ import type { MediaPage } from "@/lib/api/types";
 type MediaRowSectionProps = { title: string; seeAllHref?: string; load: () => Promise<MediaPage> };
 
 /**
- * Riga caricata dal server. Un errore dell'API resta dentro la sezione: le altre si vedono comunque. Gli altri errori
- * sono difetti del codice e salgono fino a error.tsx.
+ * Row loaded by the server. An API error stays inside the section: the others are shown anyway. Other errors are code
+ * defects and rise up to error.tsx.
  */
 export async function MediaRowSection({ title, seeAllHref, load }: MediaRowSectionProps) {
   const page = await load().catch((error: unknown) => {

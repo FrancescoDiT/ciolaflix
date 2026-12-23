@@ -31,20 +31,20 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-/** Catalogo interno dei componenti. L'estensione page.dev.tsx lo esclude dalla build di produzione. */
+/** Internal component catalogue. The page.dev.tsx extension keeps it out of the production build. */
 export default function UiPage() {
   const titles = TITLES.map((entry) => toSummary(entry, "it"));
   return (
     <div className="relative isolate space-y-16">
       <AuroraVeil className="h-96" />
-      <PageHeader title="Componenti" intro="Pagina interna: cambia tema e lingua dalla barra in alto.">
+      <PageHeader title="Components" intro="Internal page: change theme and language from the bar at the top.">
         <div className="mt-6 flex items-center gap-4">
           <Logo />
           <LocaleSwitch />
           <ThemeToggle />
         </div>
       </PageHeader>
-      <Section title="Colori">
+      <Section title="Colours">
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {TOKENS.map((token) => (
             <li key={token} className="space-y-1 text-sm">
@@ -54,7 +54,7 @@ export default function UiPage() {
           ))}
         </ul>
       </Section>
-      <Section title="Pulsanti">
+      <Section title="Buttons">
         {[false, true].map((disabled) => (
           <div key={String(disabled)} className="flex flex-wrap gap-3">
             {VARIANTS.map((variant) => (
@@ -65,35 +65,35 @@ export default function UiPage() {
           </div>
         ))}
       </Section>
-      <Section title="Moduli">
+      <Section title="Forms">
         <div className="grid max-w-3xl gap-5 sm:grid-cols-2">
-          <FormField label="Campo" hint="Suggerimento" />
-          <FormField label="Con errore" error="Campo obbligatorio." />
+          <FormField label="Field" hint="Hint" />
+          <FormField label="With an error" error="Required field." />
           <FormField label="Password" type="password" />
           <Select defaultValue="1">
-            <SelectTrigger aria-label="Scelta" className="self-end">
+            <SelectTrigger aria-label="Choice" className="self-end">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="1">Prima</SelectItem>
-              <SelectItem value="2">Seconda</SelectItem>
+              <SelectItem value="1">First</SelectItem>
+              <SelectItem value="2">Second</SelectItem>
             </SelectContent>
           </Select>
         </div>
-        <FormAlert message="Errore dell'intero modulo." />
+        <FormAlert message="Error for the whole form." />
       </Section>
-      <Section title="Pannelli">
+      <Section title="Panels">
         <Tabs defaultValue="a">
           <TabsList>
-            <TabsTrigger value="a">Prima</TabsTrigger>
-            <TabsTrigger value="b">Seconda</TabsTrigger>
+            <TabsTrigger value="a">First</TabsTrigger>
+            <TabsTrigger value="b">Second</TabsTrigger>
           </TabsList>
           <TabsContent value="a">
             <SpotlightCard className="p-6">
-              Pannello con luce <RatingBadge value={8.4} />
+              Panel with a light <RatingBadge value={8.4} />
             </SpotlightCard>
           </TabsContent>
-          <TabsContent value="b">Seconda scheda</TabsContent>
+          <TabsContent value="b">Second tab</TabsContent>
         </Tabs>
       </Section>
       <MediaRow title="MediaRow" seeAllHref="/movies">
@@ -109,9 +109,9 @@ export default function UiPage() {
         </MediaGrid>
         <Pagination page={2} totalPages={3} hrefFor={(page) => `/dev/ui?page=${page}`} />
       </Section>
-      <Section title="Stati">
+      <Section title="States">
         <GridSkeleton />
-        <EmptyState icon={FilmIcon} title="EmptyState" text="Nessun contenuto." />
+        <EmptyState icon={FilmIcon} title="EmptyState" text="No content." />
         <ServerErrorState />
       </Section>
     </div>

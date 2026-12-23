@@ -1,70 +1,70 @@
-# Frontend di Ciolaflix
+# Ciolaflix frontend
 
-Next.js 16, React 19, Tailwind 4, shadcn/ui e due effetti di React Bits. I tipi dell'API sono generati da
-`../contracts/openapi.yaml` e non sono nel repository.
+Next.js 16, React 19, Tailwind 4, shadcn/ui and two React Bits effects. The API types are generated from
+`../contracts/openapi.yaml` and are not in the repository.
 
-## Avvio
+## Startup
 
-Serve Node.js 22 o successivo.
+You need Node.js 22 or later.
 
 ```bash
 npm ci
-npm run dev:mock   # interfaccia su http://localhost:3000 con dati finti, senza backend
-npm run dev        # usa il backend indicato da BACKEND_INTERNAL_URL
+npm run dev:mock   # interface on http://localhost:3000 with fake data, no backend
+npm run dev        # uses the backend set in BACKEND_INTERNAL_URL
 ```
 
-La porta si cambia con `PORT=3100 npm run dev:mock`. Il mock risponde sulla porta 4010 (`MOCK_PORT`). Gli account di
-prova sono in `src/mocks/accounts.ts`; `limit@example.com` simula troppi tentativi e la ricerca `errore502` simula un
-guasto del catalogo.
+Change the port with `PORT=3100 npm run dev:mock`. The mock answers on port 4010 (`MOCK_PORT`). The test accounts are in
+`src/mocks/accounts.ts`; `limit@example.com` simulates too many attempts, and searching for `error502` simulates a
+catalogue failure.
 
-In sviluppo `/it/dev/ui` mostra tutti i componenti. La pagina non esiste nella build di produzione.
+In development `/it/dev/ui` shows every component. The page does not exist in the production build.
 
-## Variabili
+## Variables
 
-| Nome | Uso | Predefinito |
+| Name | Use | Default |
 |---|---|---|
-| `BACKEND_INTERNAL_URL` | Indirizzo del backend visto dal server Next.js | `http://localhost:8080` |
-| `MEDIA_ORIGINS` | Origini, separate da spazi, da cui il player può caricare file mp4 e hls | nessuna |
+| `BACKEND_INTERNAL_URL` | Backend address as seen by the Next.js server | `http://localhost:8080` |
+| `MEDIA_ORIGINS` | Space-separated origins from which the player may load mp4 and hls files | none |
 
-Si leggono all'avvio, quindi la stessa immagine vale per ogni ambiente. Nessuna arriva al browser. Per lo sviluppo si
-copia `.env.example` in `.env.local`.
+They are read at startup, so the same image works in every environment. None of them reaches the browser. For
+development, copy `.env.example` to `.env.local`.
 
-`API_REWRITE=1` fa inoltrare `/api/v1` a Next.js anche in produzione e serve solo alle prove: nel sistema completo se ne
-occupa il reverse proxy.
+`API_REWRITE=1` makes Next.js forward `/api/v1` in production too, and is only for the tests: in the full system the
+reverse proxy does it.
 
-## Controlli
+## Checks
 
 ```bash
-npm run check                      # lint, tipi, test e build
-npx playwright install chromium    # solo la prima volta
-npm run e2e                        # percorsi e accessibilità, sulla build di produzione con il mock
+npm run check                      # lint, types, tests and build
+npx playwright install chromium    # only the first time
+npm run e2e                        # journeys and accessibility, on the production build with the mock
 ```
 
-Le prove usano le porte 3210 e 4020 (`E2E_PORT`, `E2E_MOCK_PORT`) e non hanno bisogno di Internet.
+The tests use ports 3210 and 4020 (`E2E_PORT`, `E2E_MOCK_PORT`) and need no Internet access.
 
-## Immagine
+## Image
 
-Dalla radice del repository:
+From the repository root:
 
 ```bash
 docker build -f frontend/Dockerfile -t ciolaflix-frontend .
 ```
 
-## Struttura
+## Structure
 
-| Cartella | Contenuto |
+| Folder | Contents |
 |---|---|
-| `messages/` | Testi in italiano e inglese. Un test controlla che chiavi e segnaposto coincidano |
-| `src/app/[locale]/` | Pagine |
-| `src/features/` | Funzioni: sessione, catalogo, dettaglio, player, liste, account, amministrazione |
-| `src/components/` | Componenti riusabili. `ui/` viene da shadcn/ui, `react-bits/` da React Bits |
-| `src/lib/api/` | Client dell'API: `browser.ts` per i dati dell'utente, `server.ts` per il catalogo pubblico |
-| `src/mocks/` | API finta, la stessa per test e sviluppo |
+| `messages/` | Italian and English text. A test checks that keys and placeholders match |
+| `src/app/[locale]/` | Pages |
+| `src/features/` | Features: session, catalogue, detail, player, lists, account, administration |
+| `src/components/` | Reusable components. `ui/` comes from shadcn/ui, `react-bits/` from React Bits |
+| `src/lib/api/` | API client: `browser.ts` for user data, `server.ts` for the public catalogue |
+| `src/mocks/` | Fake API, shared by tests and development |
 
-## Sessione
+## Session
 
-I token stanno in cookie `HttpOnly` che JavaScript non legge. `session-fetch.ts` aggiunge l'header CSRF alle scritture e,
-quando la sessione scade, chiede un solo rinnovo anche se le richieste in attesa sono molte.
+Tokens are in `HttpOnly` cookies that JavaScript cannot read. `session-fetch.ts` adds the CSRF header to writes and, when
+the session expires, asks for a single renewal even if many requests are waiting.
 
-La pagina `/admin/users` è riservata al ruolo `admin`. Il controllo che protegge i dati è quello del backend, che risponde
-403; la pagina verifica il ruolo prima di mostrarsi, sul server e nel browser.
+The `/admin/users` page is restricted to the `admin` role. The check that protects the data is the backend's, which
+answers 403; the page verifies the role before showing itself, on the server and in the browser.

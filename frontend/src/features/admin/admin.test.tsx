@@ -14,7 +14,7 @@ const open = (url = "/it/admin/users") => {
   return renderApp(<UsersView />);
 };
 
-it("un amministratore vede gli utenti, con ruolo e data", async () => {
+it("an administrator sees the users, with role and date", async () => {
   mockApi({ signedIn: true, as: ADMIN_EMAIL });
   open();
   const table = await screen.findByRole("table", { name: "Utenti registrati" });
@@ -24,17 +24,17 @@ it("un amministratore vede gli utenti, con ruolo e data", async () => {
   expect(screen.getByRole("link", { name: "Pagina successiva" })).toHaveAttribute("href", "/it/admin/users?page=2");
 });
 
-it("la ricerca passa dall'indirizzo e torna alla prima pagina", async () => {
+it("search goes through the address and returns to the first page", async () => {
   const server = mockApi({ signedIn: true, as: ADMIN_EMAIL });
   const { user } = open("/it/admin/users?q=carla&page=1");
   await waitFor(() => expect(server.sentTo("GET", "/admin/users")[0]?.path).toBe("/admin/users?q=carla&page=1"));
   const field = screen.getByRole("searchbox", { name: "Cerca per nome o email" });
   await user.clear(field);
-  await user.type(field, "utente7@{Enter}");
-  expect(navigation.router.push.mock.calls[0]?.[0]).toBe("/it/admin/users?q=utente7%40");
+  await user.type(field, "user7@{Enter}");
+  expect(navigation.router.push.mock.calls[0]?.[0]).toBe("/it/admin/users?q=user7%40");
 });
 
-it("un utente normale viene rifiutato e nessuna richiesta riservata parte", async () => {
+it("an ordinary user is refused and no restricted request is sent", async () => {
   const server = mockApi({ signedIn: true });
   open();
   expect(await screen.findByText("Accesso riservato")).toBeInTheDocument();
@@ -42,7 +42,7 @@ it("un utente normale viene rifiutato e nessuna richiesta riservata parte", asyn
   expect(server.sentTo("GET", "/admin/users")).toEqual([]);
 });
 
-it("un ospite va al login", async () => {
+it("a guest goes to the login page", async () => {
   const server = mockApi();
   open();
   await waitFor(() => expect(navigation.router.replace).toHaveBeenCalled());
@@ -50,7 +50,7 @@ it("un ospite va al login", async () => {
   expect(server.sentTo("GET", "/admin/users")).toEqual([]);
 });
 
-it("se il ruolo viene tolto a sessione aperta vale il rifiuto del server", async () => {
+it("if the role is removed during an open session, the server's refusal applies", async () => {
   const server = mockApi({ signedIn: true, as: ADMIN_EMAIL });
   server.override(http.get("*/api/v1/admin/users", () => problem("FORBIDDEN")));
   open();
@@ -61,7 +61,7 @@ it("se il ruolo viene tolto a sessione aperta vale il rifiuto del server", async
 it.each([
   [ADMIN_EMAIL, "AU, account di Admin", 1],
   [undefined, "DU, account di Demo", 0],
-])("la voce Utenti è nel menu solo per gli amministratori (%s)", async (as, name, count) => {
+])("the Users entry is in the menu only for administrators (%s)", async (as, name, count) => {
   mockApi({ signedIn: true, as });
   const { user } = renderApp(<AccountMenu />);
   await user.click(await screen.findByRole("button", { name }));

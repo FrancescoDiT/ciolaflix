@@ -1,6 +1,6 @@
 create table users (
     id               bigint       not null auto_increment primary key,
-    -- Confronto esatto: l'applicazione salva le email già in minuscolo.
+    -- Exact comparison: the application already stores emails in lowercase.
     email            varchar(254) character set utf8mb4 collate utf8mb4_bin not null,
     password_hash    varchar(255) not null,
     first_name       varchar(80)  not null,
@@ -26,7 +26,7 @@ create table refresh_tokens (
     index ix_refresh_tokens_expires (expires_at)
 ) character set utf8mb4 collate utf8mb4_unicode_ci;
 
--- TMDB numera film e serie separatamente: l'id da solo non identifica un titolo.
+-- TMDB numbers movies and TV shows separately: the id alone does not identify a title.
 create table media (
     id         bigint     not null auto_increment primary key,
     media_type varchar(5) not null,

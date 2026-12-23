@@ -1,78 +1,78 @@
-# Backend di Ciolaflix
+# Ciolaflix backend
 
-API REST in Spring Boot 4 e Java 25, con MariaDB. Il contratto è [`contracts/openapi.yaml`](../contracts/openapi.yaml):
-a ogni build Maven ne genera le interfacce dei controller e i DTO, che non si modificano a mano.
+REST API in Spring Boot 4 and Java 25, with MariaDB. The contract is
+[`contracts/openapi.yaml`](../contracts/openapi.yaml): on every build Maven generates the controller interfaces and DTOs
+from it, and those are never edited by hand.
 
-## Avvio in sviluppo
+## Development
 
-Servono Java 25, Docker e un token di lettura di TMDB.
+You need Java 25, Docker and a TMDB read token.
 
 ```bash
 cd backend
-cp .env.example .env        # poi inserire JWT_SECRET e TMDB_API_TOKEN
+cp .env.example .env        # then fill in JWT_SECRET and TMDB_API_TOKEN
 docker compose -f compose.dev.yaml up -d --wait
 set -a; . ./.env; set +a
 ./mvnw spring-boot:run
 ```
 
-Il servizio risponde su `http://localhost:8080/api/v1`; lo stato è su `/actuator/health`.
+The service answers on `http://localhost:8080/api/v1`; its health is on `/actuator/health`.
 
-## Variabili
+## Variables
 
-| Nome | Obbligatoria | Significato |
+| Name | Required | Meaning |
 | --- | --- | --- |
-| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | sì | Connessione a MariaDB. Flyway crea lo schema all'avvio |
-| `JWT_SECRET` | sì | Firma dei token di accesso, almeno 32 byte casuali |
-| `TMDB_API_TOKEN` | sì | "API Read Access Token" di TMDB |
-| `TMDB_API_URL` | no | Predefinito `https://api.themoviedb.org/3` |
-| `PORT` | no | Predefinito `8080` |
-| `COOKIES_SECURE` | no | Predefinito `true`. `false` solo in sviluppo senza HTTPS |
-| `ACCESS_TOKEN_TTL` | no | Predefinito `15m` |
-| `SIGNUP_LIMIT_PER_IP` | no | Registrazioni per IP ogni 15 minuti, predefinito `20` |
-| `TRUSTED_PROXIES` | no | Espressione regolare sugli IP dei reverse proxy fidati, predefinito loopback |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | no | Primo amministratore, creato all'avvio se l'email non è registrata. Almeno 12 caratteri |
-| `PLAYBACK_MANIFEST` | no | File dei titoli di cui si hanno i diritti, vedi [`playback.example.yaml`](playback.example.yaml) |
+| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | yes | MariaDB connection. Flyway creates the schema at startup |
+| `JWT_SECRET` | yes | Signs the access tokens, at least 32 random bytes |
+| `TMDB_API_TOKEN` | yes | TMDB "API Read Access Token" |
+| `TMDB_API_URL` | no | Default `https://api.themoviedb.org/3` |
+| `PORT` | no | Default `8080` |
+| `COOKIES_SECURE` | no | Default `true`. `false` only in development without HTTPS |
+| `ACCESS_TOKEN_TTL` | no | Default `15m` |
+| `SIGNUP_LIMIT_PER_IP` | no | Sign-ups per IP every 15 minutes, default `20` |
+| `TRUSTED_PROXIES` | no | Regular expression for the IPs of trusted reverse proxies, default loopback |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | no | First administrator, created at startup if the email is not registered. At least 12 characters |
+| `PLAYBACK_MANIFEST` | no | File listing the titles you hold rights to, see [`playback.example.yaml`](playback.example.yaml) |
 
-## Test
+## Tests
 
 ```bash
 ./mvnw verify
 ```
 
-I test usano una MariaDB vera, avviata da Testcontainers, e un TMDB simulato. Senza accesso a Docker si può indicare
-un database vuoto, **che i test svuotano**, con `TEST_DB_URL`, `TEST_DB_USERNAME` e `TEST_DB_PASSWORD`.
+The tests use a real MariaDB, started by Testcontainers, and a simulated TMDB. Without access to Docker you can point them
+at an empty database, **which the tests wipe**, with `TEST_DB_URL`, `TEST_DB_USERNAME` and `TEST_DB_PASSWORD`.
 
-Ogni risposta ricevuta da `ApiClient` è convalidata contro il contratto. `ContractTest` fallisce se il contratto
-dichiara un'operazione che il test non chiama con successo.
+Every response received by `ApiClient` is validated against the contract. `ContractTest` fails if the contract declares an
+operation that the test does not call successfully.
 
-## Immagine
+## Image
 
-Dalla radice del repository, perché serve anche `contracts/`:
+From the repository root, because `contracts/` is needed too:
 
 ```bash
 docker build -f backend/Dockerfile -t ciolaflix-backend .
 ```
 
-Il container gira con un utente non root, scrive log JSON e alla chiusura completa le richieste in corso. Dargli almeno
-30 secondi prima di forzarne l'arresto.
+The container runs as a non-root user, writes JSON logs and completes in-flight requests when it shuts down. Give it at
+least 30 seconds before forcing it to stop.
 
-## Struttura
+## Structure
 
-| Package | Contenuto |
+| Package | Contents |
 | --- | --- |
-| `auth` | Registrazione, accesso, rotazione dei refresh token, limite ai tentativi |
-| `profile` | Profilo dell'utente |
-| `admin` | Elenco degli utenti, riservato al ruolo `admin` |
-| `catalog` | Client TMDB, cache e normalizzazione |
-| `library` | Preferiti, lista da vedere e avanzamento |
-| `playback` | File autorizzati e trailer ufficiali |
-| `shared` | Errori, sicurezza e configurazione web |
+| `auth` | Sign-up, login, refresh token rotation, attempt limits |
+| `profile` | User profile |
+| `admin` | User list, restricted to the `admin` role |
+| `catalog` | TMDB client, cache and normalisation |
+| `library` | Favourites, watchlist and progress |
+| `playback` | Authorised files and official trailers |
+| `shared` | Errors, security and web configuration |
 
-## Da sapere
+## Good to know
 
-- Il ruolo sta nel token di accesso: togliere `admin` a un utente ha effetto entro 15 minuti. Un utente già registrato si
-  promuove solo dal database: `update users set role = 'ADMIN' where email = '…'`.
-- Le scritture richiedono l'header `X-XSRF-TOKEN` con il valore del cookie `XSRF-TOKEN`, che si ottiene da
-  `GET /auth/csrf`.
-- Le operazioni che rispondono 204 dichiarano solo `application/problem+json`: un client che invia
-  `Accept: application/json` riceve 406. Usare `*/*`, come fa `fetch`, o elencare entrambi i tipi.
+- The role is in the access token: removing `admin` from a user takes effect within 15 minutes. An already registered user
+  can only be promoted from the database: `update users set role = 'ADMIN' where email = '…'`.
+- Writes require the `X-XSRF-TOKEN` header with the value of the `XSRF-TOKEN` cookie, which comes from `GET /auth/csrf`.
+- Operations that answer 204 declare only `application/problem+json`: a client that sends `Accept: application/json` gets
+  a 406. Use `*/*`, as `fetch` does, or list both types.

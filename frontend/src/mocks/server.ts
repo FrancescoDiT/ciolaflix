@@ -4,8 +4,8 @@ import { getResponse } from "msw";
 import { createHandlers } from "./handlers";
 
 /**
- * Lo stesso mock dei test, esposto come server HTTP: così lo usano anche i Server Component, che un service worker nel
- * browser non raggiunge.
+ * The same mock as the tests, exposed as an HTTP server, so that Server Components can use it too: a service worker in
+ * the browser cannot reach them.
  */
 const port = Number(process.env.MOCK_PORT ?? 4010);
 const handlers = createHandlers();
@@ -59,4 +59,4 @@ createServer((req, res) => {
     if (!res.headersSent) res.writeHead(500);
     res.end();
   });
-}).listen(port, () => console.log(`Mock API su http://localhost:${port}/api/v1`));
+}).listen(port, () => console.log(`Mock API on http://localhost:${port}/api/v1`));

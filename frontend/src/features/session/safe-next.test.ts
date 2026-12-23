@@ -13,9 +13,9 @@ it.each([
   ["javascript:alert(1)", "/"],
   ["/login?next=/login", "/"],
   [null, "/"],
-])("%j porta a %s", (value, expected) => expect(safeNext(value)).toBe(expected));
+])("%j leads to %s", (value, expected) => expect(safeNext(value)).toBe(expected));
 
-it("dalla home il link di accesso resta pulito", () => {
+it("from the home page the login link stays clean", () => {
   expect(loginHref("/")).toBe("/login");
   expect(loginHref("/tv/1396")).toEqual({ pathname: "/login", query: { next: "/tv/1396" } });
 });

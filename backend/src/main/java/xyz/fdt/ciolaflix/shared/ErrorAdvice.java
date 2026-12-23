@@ -70,7 +70,7 @@ class ErrorAdvice {
         return invalid(null, ex, request);
     }
 
-    /** Il resto: gli errori di Spring MVC portano già il proprio stato, tutto ciò che è ignoto è un 500. */
+    /** The rest: Spring MVC errors already carry their own status, and anything unknown is a 500. */
     @ExceptionHandler
     ResponseEntity<Problem> handle(Exception ex, HttpServletRequest request) {
         if (ex instanceof ErrorResponse error && error.getStatusCode().is4xxClientError()) {

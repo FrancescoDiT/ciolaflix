@@ -8,7 +8,7 @@ import { Link } from "@/i18n/navigation";
 
 type MediaRowProps = { title: string; seeAllHref?: string; children: ReactNode };
 
-/** Riga a scorrimento nativo: funziona con tocco, trackpad e tastiera. I pulsanti sono un aiuto per il mouse. */
+/** Natively scrolling row: works with touch, trackpad and keyboard. The buttons are an aid for the mouse. */
 export function MediaRow({ title, seeAllHref, children }: MediaRowProps) {
   const t = useTranslations("media");
   const headingId = useId();

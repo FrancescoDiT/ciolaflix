@@ -26,14 +26,14 @@ function withEntry(status: LibraryStatus, list: SavedList, key: MediaKey, saved:
   return { ...status, [list]: saved ? [{ mediaType: key.mediaType, tmdbId: key.tmdbId }, ...others] : others };
 }
 
-/** Una sola richiesta per tutti i cuori e i segnalibri della pagina. */
+/** A single request for all the hearts and bookmarks on the page. */
 function useLibraryStatus(): LibraryStatus | undefined {
   const isUser = useSession().status === "user";
   const { data } = useQuery({ ...statusQuery, enabled: isUser });
   return isUser ? data : undefined;
 }
 
-/** Unico punto in cui si aggiunge o toglie un titolo da una lista. */
+/** The only place where a title is added to or removed from a list. */
 export function useLibraryToggle(list: SavedList, key: MediaKey) {
   const status = useLibraryStatus();
   const queryClient = useQueryClient();
@@ -48,7 +48,7 @@ export function useLibraryToggle(list: SavedList, key: MediaKey) {
     );
 
   const mutation = useMutation({
-    // Le richieste sullo stesso titolo partono una dopo l'altra: due clic veloci non si scavalcano.
+    // Requests for the same title go out one after the other: two quick clicks do not overtake each other.
     scope: { id: `${list}-${key.mediaType}-${key.tmdbId}` },
     mutationFn: (saved: boolean) => {
       const params = { path: { mediaType: key.mediaType, tmdbId: key.tmdbId }, ...csrf };
@@ -76,7 +76,7 @@ export function useLibraryToggle(list: SavedList, key: MediaKey) {
     onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.savedLists(list) }),
   });
 
-  /** Un clic fatto mentre la sessione o le liste si stanno ancora caricando aspetta la risposta: non va perso. */
+  /** A click made while the session or lists are still loading waits for the response: it is not lost. */
   const toggle = async () => {
     try {
       const user = await queryClient.ensureQueryData(sessionQuery);

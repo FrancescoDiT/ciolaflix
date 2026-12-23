@@ -1,7 +1,7 @@
 import { useTranslations } from "next-intl";
 import { Children, useId, type ReactNode } from "react";
 
-/** Il titolo non si vede, ma tiene in ordine la struttura per chi usa un lettore di schermo. */
+/** The heading is not visible, but it keeps the structure in order for screen reader users. */
 export function MediaGrid({ children }: { children: ReactNode }) {
   const t = useTranslations("media");
   const headingId = useId();

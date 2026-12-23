@@ -31,10 +31,10 @@ class CatalogTest extends IntegrationTest {
               {"id":603,"media_type":"movie","title":"Matrix","overview":"o","poster_path":"/p.jpg",
                "backdrop_path":null,"vote_average":8.2,"release_date":"1999-03-31","genre_ids":[28,878]},
               {"id":6384,"media_type":"person","name":"Keanu Reeves"},
-              {"id":603,"media_type":"tv","name":"Serie","overview":null,"first_air_date":""}]}""";
+              {"id":603,"media_type":"tv","name":"Show","overview":null,"first_air_date":""}]}""";
     private static final String TYPED = """
             {"page":2,"total_pages":3,"total_results":41,"results":[
-              {"id":1,"title":"Film","name":"Serie","overview":"o","genre_ids":[1]}]}""";
+              {"id":1,"title":"Movie","name":"Show","overview":"o","genre_ids":[1]}]}""";
 
     @Autowired
     CatalogService catalog;
@@ -63,12 +63,12 @@ class CatalogTest extends IntegrationTest {
 
     @ParameterizedTest
     @CsvSource({
-        "/catalog/trending?mediaType=tv&page=2,               /trending/tv/week, tv,    Serie",
-        "/catalog/collections/popular?mediaType=movie&page=2, /movie/popular,    movie, Film",
-        "/catalog/collections/top-rated?mediaType=tv&page=2,  /tv/top_rated,     tv,    Serie",
-        "/catalog/collections/latest?mediaType=movie&page=2,  /movie/now_playing, movie, Film",
-        "/catalog/collections/latest?mediaType=tv&page=2,     /tv/on_the_air,    tv,    Serie",
-        "/catalog/discover?mediaType=movie&genreId=28&page=2, /discover/movie,   movie, Film"
+        "/catalog/trending?mediaType=tv&page=2,               /trending/tv/week, tv,    Show",
+        "/catalog/collections/popular?mediaType=movie&page=2, /movie/popular,    movie, Movie",
+        "/catalog/collections/top-rated?mediaType=tv&page=2,  /tv/top_rated,     tv,    Show",
+        "/catalog/collections/latest?mediaType=movie&page=2,  /movie/now_playing, movie, Movie",
+        "/catalog/collections/latest?mediaType=tv&page=2,     /tv/on_the_air,    tv,    Show",
+        "/catalog/discover?mediaType=movie&genreId=28&page=2, /discover/movie,   movie, Movie"
     })
     void listsMapToTheRightTmdbPath(String path, String upstream, String type, String title) throws Exception {
         TmdbStub.json(upstream, "it-IT", TYPED);
@@ -82,9 +82,9 @@ class CatalogTest extends IntegrationTest {
     @Test
     void searchEncodesTheQueryAndDropsPeople() throws Exception {
         TmdbStub.json("/search/multi", "it-IT", MIXED);
-        client.get("/catalog/search?q=perch%C3%A9%20%26%20%7Bme%7D%3F").andExpect(status().isOk())
+        client.get("/catalog/search?q=caf%C3%A9%20%26%20%7Bme%7D%3F").andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(2));
-        assertThat(TmdbStub.query("/search/multi", "query")).isEqualTo("perché & {me}?");
+        assertThat(TmdbStub.query("/search/multi", "query")).isEqualTo("café & {me}?");
         client.get("/catalog/search?q=%20").andExpect(status().isBadRequest());
         client.get("/catalog/search?q=x&page=501").andExpect(status().isBadRequest());
     }
@@ -100,13 +100,13 @@ class CatalogTest extends IntegrationTest {
     @Test
     void movieDetailUsesOneCallWhenTheItalianPlotExists() throws Exception {
         TmdbStub.json("/movie/603", "it-IT", """
-                {"id":603,"title":"Matrix","overview":"trama","runtime":136,"release_date":"1999-03-31",
+                {"id":603,"title":"Matrix","overview":"plot","runtime":136,"release_date":"1999-03-31",
                  "genres":[{"id":28,"name":"Azione"}],
                  "credits":{"cast":[{"name":"Keanu Reeves","character":"Neo","profile_path":null}],
                             "crew":[{"name":"Lana Wachowski","job":"Director"},{"name":"X","job":"Editor"}]},
                  "similar":{"page":1,"total_pages":1,"total_results":1,"results":[{"id":604,"title":"Reloaded"}]}}""");
         client.get("/catalog/movies/603").andExpect(status().isOk())
-                .andExpect(jsonPath("$.media.overview").value("trama"))
+                .andExpect(jsonPath("$.media.overview").value("plot"))
                 .andExpect(jsonPath("$.media.genreIds[0]").value(28))
                 .andExpect(jsonPath("$.runtimeMinutes").value(136))
                 .andExpect(jsonPath("$.directors", contains("Lana Wachowski")))
@@ -118,30 +118,30 @@ class CatalogTest extends IntegrationTest {
     @Test
     void emptyItalianPlotFallsBackToEnglish() throws Exception {
         TmdbStub.json("/tv/1", "it-IT", """
-                {"id":1,"name":"Serie","overview":"","created_by":[{"id":9,"name":"Autrice"}],
+                {"id":1,"name":"Show","overview":"","created_by":[{"id":9,"name":"Writer"}],
                  "seasons":[{"season_number":0,"name":"Speciali","episode_count":2}]}""");
         client.get("/catalog/tv/1").andExpect(status().isOk()).andExpect(jsonPath("$.media.overview").value(""));
 
-        TmdbStub.json("/tv/2", "it-IT", "{\"id\":2,\"name\":\"Serie\",\"overview\":\"\"}");
+        TmdbStub.json("/tv/2", "it-IT", "{\"id\":2,\"name\":\"Show\",\"overview\":\"\"}");
         TmdbStub.json("/tv/2", "en-US", "{\"id\":2,\"name\":\"Show\",\"overview\":\"plot\"}");
         client.get("/catalog/tv/2").andExpect(jsonPath("$.media.overview").value("plot"))
-                .andExpect(jsonPath("$.media.title").value("Serie"));
+                .andExpect(jsonPath("$.media.title").value("Show"));
     }
 
     @Test
     void seasonDetail() throws Exception {
         TmdbStub.json("/tv/1/season/1", "it-IT", """
-                {"season_number":1,"name":"Stagione 1","episodes":[
-                  {"season_number":1,"episode_number":1,"name":"Pilota","overview":"","runtime":0}]}""");
+                {"season_number":1,"name":"Season 1","episodes":[
+                  {"season_number":1,"episode_number":1,"name":"Pilot","overview":"","runtime":0}]}""");
         client.get("/catalog/tv/1/seasons/1").andExpect(status().isOk())
-                .andExpect(jsonPath("$.episodes[0].title").value("Pilota"))
+                .andExpect(jsonPath("$.episodes[0].title").value("Pilot"))
                 .andExpect(jsonPath("$.episodes[0].runtimeMinutes").value(nullValue()));
         client.get("/catalog/tv/1/seasons/9").andExpect(status().isNotFound());
     }
 
     @Test
     void responsesAndMissingTitlesAreCachedButFailuresAreNot() throws Exception {
-        TmdbStub.title("movie", 1, "Film");
+        TmdbStub.title("movie", 1, "Movie");
         for (int i = 0; i < 2; i++) {
             client.get("/catalog/movies/1").andExpect(status().isOk());
             client.get("/catalog/movies/404").andExpect(status().isNotFound())
@@ -153,7 +153,7 @@ class CatalogTest extends IntegrationTest {
         TmdbStub.respond("/movie/2", "it-IT", aResponse().withStatus(500));
         client.get("/catalog/movies/2").andExpect(status().isBadGateway());
         assertThat(TmdbStub.requests("/movie/2")).isEqualTo(2);
-        TmdbStub.title("movie", 2, "Film");
+        TmdbStub.title("movie", 2, "Movie");
         client.get("/catalog/movies/2").andExpect(status().isOk());
     }
 
@@ -172,8 +172,8 @@ class CatalogTest extends IntegrationTest {
 
     @Test
     void summariesSkipUnknownTitlesButReportOutages() {
-        TmdbStub.title("movie", 1, "Film");
-        TmdbStub.title("tv", 1, "Serie");
+        TmdbStub.title("movie", 1, "Movie");
+        TmdbStub.title("tv", 1, "Show");
         MediaKey movie = new MediaKey(MediaType.MOVIE, 1L);
         MediaKey show = new MediaKey(MediaType.TV, 1L);
         MediaKey unknown = new MediaKey(MediaType.TV, 2L);
@@ -181,7 +181,7 @@ class CatalogTest extends IntegrationTest {
         var found = catalog.summaries(List.of(movie, show, unknown), Locale.EN);
 
         assertThat(found).containsOnlyKeys(movie, show);
-        assertThat(found.get(show).getTitle()).isEqualTo("Serie");
+        assertThat(found.get(show).getTitle()).isEqualTo("Show");
         TmdbStub.down();
         MediaKey other = new MediaKey(MediaType.MOVIE, 3L);
         assertThatThrownBy(() -> catalog.summaries(List.of(movie, other), Locale.EN)).isInstanceOf(ApiException.class);

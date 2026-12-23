@@ -10,7 +10,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.http.HttpMethod;
 import org.springframework.mock.web.MockHttpServletResponse;
 
-/** La convalida deve accorgersi davvero delle violazioni. */
+/** Validation must really notice violations. */
 class ApiContractTest {
 
     @Test

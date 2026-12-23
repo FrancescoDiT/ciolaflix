@@ -15,7 +15,7 @@ async function fetchSession(): Promise<UserProfile | null> {
   try {
     return await unwrap(api.GET("/me"));
   } catch (error) {
-    // Un ospite non è un errore.
+    // A guest is not an error.
     if (error instanceof ApiError && error.code === "UNAUTHENTICATED") return null;
     throw error;
   }
@@ -40,8 +40,8 @@ export function useSession(): Session {
 }
 
 /**
- * Dopo l'accesso vale la lingua del profilo, a meno che l'utente non ne abbia appena scelta una a mano: in quel caso è
- * il profilo ad aggiornarsi. Il cambio di pagina e di lingua lo fa GuestOnly, che osserva la sessione.
+ * After login the profile's language applies, unless the user has just chosen one by hand: in that case the profile is
+ * updated instead. GuestOnly, which watches the session, changes page and language.
  */
 function useOpenSession() {
   const queryClient = useQueryClient();
@@ -49,7 +49,7 @@ function useOpenSession() {
     let user = profile;
     const chosen = chosenLocale();
     if (chosen && chosen !== profile.preferredLocale) {
-      // L'accesso è riuscito comunque: se questo aggiornamento fallisce, resta la preferenza precedente.
+      // The login succeeded anyway: if this update fails, the previous preference stays.
       user = await unwrap(api.PATCH("/me", { body: { preferredLocale: chosen }, params: csrf })).catch(() => profile);
     }
     queryClient.removeQueries({ queryKey: queryKeys.me });
@@ -58,15 +58,15 @@ function useOpenSession() {
 }
 
 /**
- * Aspetta il controllo iniziale della sessione, se è ancora in corso. La sua risposta "ospite", arrivando dopo l'accesso,
- * chiuderebbe la sessione appena aperta.
+ * Waits for the initial session check, if still running. Its "guest" response, arriving after the login, would close the
+ * session just opened.
  */
 function useSessionCheck() {
   const queryClient = useQueryClient();
   return () => queryClient.ensureQueryData(sessionQuery).catch(() => null);
 }
 
-/** Il contratto richiede l'header, ma il suo valore lo scrive sessionFetch al momento dell'invio. */
+/** The contract requires the header, but sessionFetch writes its value when sending. */
 export const csrf = { header: { "X-XSRF-TOKEN": "" } };
 
 export function useLogin() {
@@ -98,7 +98,7 @@ export function useLogout() {
   const locale = useLocale();
   return useMutation({
     mutationFn: () => unwrap(api.POST("/auth/logout", { params: csrf })),
-    // Un caricamento completo elimina dalla memoria ogni dato dell'utente.
+    // A full page load removes all user data from memory.
     onSuccess: () => hardNavigate(getPathname({ href: "/", locale })),
   });
 }

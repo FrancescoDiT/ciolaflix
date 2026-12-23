@@ -3,33 +3,33 @@ info:
   title: Ciolaflix API
   version: 1.0.0
   description: |
-    Unica fonte di verità tra `frontend/` e `backend/`. Regole di modifica in `contracts/README.md`.
+    Single source of truth between `frontend/` and `backend/`. Rules for changes in `contracts/README.md`.
 
-    - **Sessione**: cookie HttpOnly impostati dal server. I token non compaiono mai nei body.
-    - **CSRF**: ogni metodo diverso da GET richiede l'header `X-XSRF-TOKEN`, copiato dal cookie leggibile
-      `XSRF-TOKEN`. Il cookie si ottiene con `GET /auth/csrf`.
-    - **Lingua**: i dati del catalogo dipendono dal parametro `locale` (`it` o `en`).
-    - **Errori**: sempre `application/problem+json` (RFC 9457) con un `code` stabile. Il client traduce il
-      `code`, non mostra mai `detail` all'utente.
+    - **Session**: HttpOnly cookies set by the server. Tokens never appear in bodies.
+    - **CSRF**: every method other than GET requires the `X-XSRF-TOKEN` header, copied from the readable cookie
+      `XSRF-TOKEN`. The cookie comes from `GET /auth/csrf`.
+    - **Language**: catalogue data depends on the `locale` parameter (`it` or `en`).
+    - **Errors**: always `application/problem+json` (RFC 9457) with a stable `code`. The client translates the
+      `code` and never shows `detail` to the user.
   license:
     name: Proprietary
     url: https://github.com/FrancescoDiT/ciolaflix
 servers:
   - url: /api/v1
-    description: Stessa origine del frontend, tramite reverse proxy
+    description: Same origin as the frontend, through a reverse proxy
 tags:
   - name: Auth
-    description: Registrazione e sessione
+    description: Sign-up and session
   - name: Profile
-    description: Dati e preferenze dell'utente corrente
+    description: Data and preferences of the current user
   - name: Catalog
-    description: Film e serie TV, con dati forniti da TMDB
+    description: Movies and TV shows, with data provided by TMDB
   - name: Library
-    description: Preferiti, lista da vedere e avanzamento
+    description: Favourites, watchlist and progress
   - name: Playback
-    description: Sorgente riproducibile di un titolo
+    description: Playable source of a title
   - name: Admin
-    description: Operazioni riservate agli utenti con ruolo `admin`
+    description: Operations restricted to users with the `admin` role
 security:
   - sessionCookie: []
 paths:
@@ -37,16 +37,16 @@ paths:
     get:
       tags: [Auth]
       operationId: getCsrf
-      summary: Imposta il cookie XSRF-TOKEN
+      summary: Sets the XSRF-TOKEN cookie
       security: []
       responses:
-        '204': { description: Cookie impostato }
+        '204': { description: Cookie set }
         default: { $ref: '#/components/responses/Problem' }
   /auth/signup:
     post:
       tags: [Auth]
       operationId: signup
-      summary: Crea un account e apre la sessione
+      summary: Creates an account and opens the session
       security: []
       parameters: [{ $ref: '#/components/parameters/Csrf' }]
       requestBody:
@@ -54,7 +54,7 @@ paths:
         content: { application/json: { schema: { $ref: '#/components/schemas/SignupRequest' } } }
       responses:
         '201':
-          description: Account creato. I cookie di sessione sono impostati.
+          description: Account created. The session cookies are set.
           content: { application/json: { schema: { $ref: '#/components/schemas/UserProfile' } } }
         '400': { $ref: '#/components/responses/ValidationFailed' }
         '409': { $ref: '#/components/responses/EmailTaken' }
@@ -64,7 +64,7 @@ paths:
     post:
       tags: [Auth]
       operationId: login
-      summary: Apre la sessione
+      summary: Opens the session
       security: []
       parameters: [{ $ref: '#/components/parameters/Csrf' }]
       requestBody:
@@ -72,7 +72,7 @@ paths:
         content: { application/json: { schema: { $ref: '#/components/schemas/LoginRequest' } } }
       responses:
         '200':
-          description: Sessione aperta. I cookie di sessione sono impostati.
+          description: Session opened. The session cookies are set.
           content: { application/json: { schema: { $ref: '#/components/schemas/UserProfile' } } }
         '400': { $ref: '#/components/responses/ValidationFailed' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -82,46 +82,46 @@ paths:
     post:
       tags: [Auth]
       operationId: refreshSession
-      summary: Ruota i cookie di sessione usando il cookie di refresh
+      summary: Rotates the session cookies using the refresh cookie
       security: [{ refreshCookie: [] }]
       parameters: [{ $ref: '#/components/parameters/Csrf' }]
       responses:
-        '204': { description: Cookie ruotati }
+        '204': { description: Cookies rotated }
         '401': { $ref: '#/components/responses/Unauthorized' }
         default: { $ref: '#/components/responses/Problem' }
   /auth/logout:
     post:
       tags: [Auth]
       operationId: logout
-      summary: Revoca il refresh token e cancella i cookie
-      description: Idempotente. Risponde 204 anche senza una sessione valida.
+      summary: Revokes the refresh token and clears the cookies
+      description: Idempotent. Answers 204 even without a valid session.
       security: []
       parameters: [{ $ref: '#/components/parameters/Csrf' }]
       responses:
-        '204': { description: Sessione chiusa }
+        '204': { description: Session closed }
         default: { $ref: '#/components/responses/Problem' }
   /me:
     get:
       tags: [Profile]
       operationId: getMe
-      summary: Profilo dell'utente corrente
+      summary: Profile of the current user
       responses:
         '200':
-          description: Profilo
+          description: Profile
           content: { application/json: { schema: { $ref: '#/components/schemas/UserProfile' } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         default: { $ref: '#/components/responses/Problem' }
     patch:
       tags: [Profile]
       operationId: updateMe
-      summary: Aggiorna solo i campi inviati
+      summary: Updates only the fields sent
       parameters: [{ $ref: '#/components/parameters/Csrf' }]
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/UpdateProfileRequest' } } }
       responses:
         '200':
-          description: Profilo aggiornato
+          description: Profile updated
           content: { application/json: { schema: { $ref: '#/components/schemas/UserProfile' } } }
         '400': { $ref: '#/components/responses/ValidationFailed' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -130,8 +130,8 @@ paths:
     get:
       tags: [Catalog]
       operationId: getTrending
-      summary: Titoli di tendenza della settimana
-      description: Senza `mediaType` restituisce film e serie insieme. Le persone sono sempre escluse.
+      summary: Trending titles of the week
+      description: Without `mediaType` it returns movies and TV shows together. People are always excluded.
       security: []
       parameters:
         - $ref: '#/components/parameters/MediaTypeFilter'
@@ -139,7 +139,7 @@ paths:
         - $ref: '#/components/parameters/Locale'
       responses: &mediaPage
         '200':
-          description: Pagina di titoli
+          description: Page of titles
           content: { application/json: { schema: { $ref: '#/components/schemas/MediaPage' } } }
         '400': { $ref: '#/components/responses/ValidationFailed' }
         '502': { $ref: '#/components/responses/UpstreamUnavailable' }
@@ -148,8 +148,8 @@ paths:
     get:
       tags: [Catalog]
       operationId: getCollection
-      summary: Raccolta predefinita di film o serie
-      description: "`latest` significa in sala per i film e in onda per le serie."
+      summary: Predefined collection of movies or TV shows
+      description: "`latest` means in cinemas for movies and on the air for TV shows."
       security: []
       parameters:
         - name: collection
@@ -164,14 +164,14 @@ paths:
     get:
       tags: [Catalog]
       operationId: getGenres
-      summary: Generi localizzati
+      summary: Localised genres
       security: []
       parameters:
         - $ref: '#/components/parameters/MediaTypeRequired'
         - $ref: '#/components/parameters/Locale'
       responses:
         '200':
-          description: Elenco dei generi
+          description: List of genres
           content:
             application/json:
               schema: { type: array, items: { $ref: '#/components/schemas/Genre' } }
@@ -182,7 +182,7 @@ paths:
     get:
       tags: [Catalog]
       operationId: discover
-      summary: Titoli di un genere
+      summary: Titles of a genre
       security: []
       parameters:
         - $ref: '#/components/parameters/MediaTypeRequired'
@@ -197,7 +197,7 @@ paths:
     get:
       tags: [Catalog]
       operationId: searchCatalog
-      summary: Cerca film e serie
+      summary: Searches movies and TV shows
       security: []
       parameters:
         - name: q
@@ -211,14 +211,14 @@ paths:
     get:
       tags: [Catalog]
       operationId: getMovie
-      summary: Dettaglio di un film
+      summary: Movie detail
       security: []
       parameters:
         - $ref: '#/components/parameters/TmdbId'
         - $ref: '#/components/parameters/Locale'
       responses:
         '200':
-          description: Film
+          description: Movie
           content: { application/json: { schema: { $ref: '#/components/schemas/MovieDetail' } } }
         '404': { $ref: '#/components/responses/NotFound' }
         '502': { $ref: '#/components/responses/UpstreamUnavailable' }
@@ -227,14 +227,14 @@ paths:
     get:
       tags: [Catalog]
       operationId: getTvShow
-      summary: Dettaglio di una serie
+      summary: TV show detail
       security: []
       parameters:
         - $ref: '#/components/parameters/TmdbId'
         - $ref: '#/components/parameters/Locale'
       responses:
         '200':
-          description: Serie
+          description: TV show
           content: { application/json: { schema: { $ref: '#/components/schemas/TvShowDetail' } } }
         '404': { $ref: '#/components/responses/NotFound' }
         '502': { $ref: '#/components/responses/UpstreamUnavailable' }
@@ -243,7 +243,7 @@ paths:
     get:
       tags: [Catalog]
       operationId: getSeason
-      summary: Episodi di una stagione
+      summary: Episodes of a season
       security: []
       parameters:
         - $ref: '#/components/parameters/TmdbId'
@@ -254,7 +254,7 @@ paths:
         - $ref: '#/components/parameters/Locale'
       responses:
         '200':
-          description: Stagione
+          description: Season
           content: { application/json: { schema: { $ref: '#/components/schemas/SeasonDetail' } } }
         '404': { $ref: '#/components/responses/NotFound' }
         '502': { $ref: '#/components/responses/UpstreamUnavailable' }
@@ -263,11 +263,11 @@ paths:
     get:
       tags: [Library]
       operationId: getLibraryStatus
-      summary: Chiavi di tutti i titoli salvati
-      description: Risposta leggera, usata per colorare cuori e segnalibri senza scaricare le liste complete.
+      summary: Keys of all saved titles
+      description: Light response, used to fill in hearts and bookmarks without downloading the full lists.
       responses:
         '200':
-          description: Chiavi salvate
+          description: Saved keys
           content: { application/json: { schema: { $ref: '#/components/schemas/LibraryStatus' } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         default: { $ref: '#/components/responses/Problem' }
@@ -275,13 +275,13 @@ paths:
     get:
       tags: [Library]
       operationId: getFavorites
-      summary: Preferiti, dal più recente
+      summary: Favourites, most recent first
       parameters: &libraryListParams
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Locale'
       responses: &libraryPage
         '200':
-          description: Pagina con i titoli già completi di metadati
+          description: Page of titles that already include their metadata
           content: { application/json: { schema: { $ref: '#/components/schemas/MediaPage' } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '502': { $ref: '#/components/responses/UpstreamUnavailable' }
@@ -293,10 +293,10 @@ paths:
     put:
       tags: [Library]
       operationId: addFavorite
-      summary: Aggiunge ai preferiti (idempotente)
+      summary: Adds to favourites (idempotent)
       parameters: [{ $ref: '#/components/parameters/Csrf' }]
       responses: &putEntry
-        '204': { description: Presente in lista }
+        '204': { description: Present in the list }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '502': { $ref: '#/components/responses/UpstreamUnavailable' }
@@ -304,17 +304,17 @@ paths:
     delete:
       tags: [Library]
       operationId: removeFavorite
-      summary: Rimuove dai preferiti (idempotente)
+      summary: Removes from favourites (idempotent)
       parameters: [{ $ref: '#/components/parameters/Csrf' }]
       responses: &deleteEntry
-        '204': { description: Assente dalla lista }
+        '204': { description: Absent from the list }
         '401': { $ref: '#/components/responses/Unauthorized' }
         default: { $ref: '#/components/responses/Problem' }
   /me/watchlist:
     get:
       tags: [Library]
       operationId: getWatchlist
-      summary: Lista da vedere, dal più recente
+      summary: Watchlist, most recent first
       parameters: *libraryListParams
       responses: *libraryPage
   /me/watchlist/{mediaType}/{tmdbId}:
@@ -322,24 +322,24 @@ paths:
     put:
       tags: [Library]
       operationId: addToWatchlist
-      summary: Aggiunge alla lista da vedere (idempotente)
+      summary: Adds to the watchlist (idempotent)
       parameters: [{ $ref: '#/components/parameters/Csrf' }]
       responses: *putEntry
     delete:
       tags: [Library]
       operationId: removeFromWatchlist
-      summary: Rimuove dalla lista da vedere (idempotente)
+      summary: Removes from the watchlist (idempotent)
       parameters: [{ $ref: '#/components/parameters/Csrf' }]
       responses: *deleteEntry
   /me/progress:
     get:
       tags: [Library]
       operationId: getProgressList
-      summary: Titoli da continuare, dal più recente
+      summary: Titles to continue, most recent first
       parameters: *libraryListParams
       responses:
         '200':
-          description: Pagina di avanzamenti
+          description: Page of progress entries
           content: { application/json: { schema: { $ref: '#/components/schemas/ProgressPage' } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '502': { $ref: '#/components/responses/UpstreamUnavailable' }
@@ -349,10 +349,10 @@ paths:
     get:
       tags: [Library]
       operationId: getProgress
-      summary: Avanzamento di un titolo
+      summary: Progress of a title
       responses:
         '200':
-          description: Avanzamento
+          description: Progress
           content: { application/json: { schema: { $ref: '#/components/schemas/Progress' } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -360,16 +360,16 @@ paths:
     put:
       tags: [Library]
       operationId: saveProgress
-      summary: Salva l'avanzamento (ultima scrittura vince)
+      summary: Saves progress (last write wins)
       description: |
-        `seasonNumber` ed `episodeNumber` sono obbligatori per `tv` e vietati per `movie`; altrimenti 400
-        con codice `INVALID_EPISODE`.
+        `seasonNumber` and `episodeNumber` are required for `tv` and forbidden for `movie`; otherwise 400
+        with code `INVALID_EPISODE`.
       parameters: [{ $ref: '#/components/parameters/Csrf' }]
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/SaveProgressRequest' } } }
       responses:
-        '204': { description: Salvato }
+        '204': { description: Saved }
         '400': { $ref: '#/components/responses/ValidationFailed' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -378,17 +378,17 @@ paths:
     delete:
       tags: [Library]
       operationId: deleteProgress
-      summary: Toglie da "continua a guardare" (idempotente)
+      summary: Removes from "continue watching" (idempotent)
       parameters: [{ $ref: '#/components/parameters/Csrf' }]
       responses: *deleteEntry
   /playback/{mediaType}/{tmdbId}:
     get:
       tags: [Playback]
       operationId: getPlayback
-      summary: Sorgente riproducibile
+      summary: Playable source
       description: |
-        Restituisce un file della libreria autorizzata del gestore, se esiste, altrimenti il trailer
-        ufficiale. Con `kind: none` il client mostra lo stato "non disponibile".
+        Returns a file from the operator's authorised library, if there is one, otherwise the official
+        trailer. With `kind: none` the client shows the "not available" state.
       security: []
       parameters:
         - $ref: '#/components/parameters/MediaTypePath'
@@ -402,7 +402,7 @@ paths:
         - $ref: '#/components/parameters/Locale'
       responses:
         '200':
-          description: Sorgente
+          description: Source
           content: { application/json: { schema: { $ref: '#/components/schemas/PlaybackSource' } } }
         '400': { $ref: '#/components/responses/ValidationFailed' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -412,17 +412,17 @@ paths:
     get:
       tags: [Admin]
       operationId: getUsers
-      summary: Utenti registrati, dal più recente
-      description: Pagine da 20 elementi. Riservata al ruolo `admin`; agli altri utenti risponde 403 `FORBIDDEN`.
+      summary: Registered users, most recent first
+      description: Pages of 20 items. Restricted to the `admin` role; other users get a 403 `FORBIDDEN`.
       parameters:
         - name: q
           in: query
-          description: Testo contenuto in email, nome o cognome, senza distinguere le maiuscole
+          description: Text contained in email, first name or last name, case-insensitive
           schema: { type: string, maxLength: 100 }
         - $ref: '#/components/parameters/Page'
       responses:
         '200':
-          description: Pagina di utenti
+          description: Page of users
           content: { application/json: { schema: { $ref: '#/components/schemas/UserPage' } } }
         '400': { $ref: '#/components/responses/ValidationFailed' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -437,7 +437,7 @@ components:
       name: X-XSRF-TOKEN
       in: header
       required: true
-      description: Valore del cookie XSRF-TOKEN. Se manca o non coincide, 403 `CSRF_INVALID`.
+      description: Value of the XSRF-TOKEN cookie. If missing or different, 403 `CSRF_INVALID`.
       schema: { type: string }
     Locale:
       name: locale
@@ -468,20 +468,20 @@ components:
       schema: { $ref: '#/components/schemas/MediaType' }
   responses:
     Problem:
-      description: Errore non previsto
+      description: Unexpected error
       content: &problem
         application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } }
-    ValidationFailed: { description: 'Input non valido (`VALIDATION_FAILED`, `INVALID_EPISODE`)', content: *problem }
-    Unauthorized: { description: 'Sessione o credenziali non valide (`UNAUTHENTICATED`, `BAD_CREDENTIALS`)', content: *problem }
-    Forbidden: { description: 'Ruolo insufficiente (`FORBIDDEN`)', content: *problem }
-    NotFound: { description: 'Risorsa inesistente (`NOT_FOUND`)', content: *problem }
-    EmailTaken: { description: 'Email già registrata (`EMAIL_TAKEN`)', content: *problem }
+    ValidationFailed: { description: 'Invalid input (`VALIDATION_FAILED`, `INVALID_EPISODE`)', content: *problem }
+    Unauthorized: { description: 'Invalid session or credentials (`UNAUTHENTICATED`, `BAD_CREDENTIALS`)', content: *problem }
+    Forbidden: { description: 'Insufficient role (`FORBIDDEN`)', content: *problem }
+    NotFound: { description: 'Resource not found (`NOT_FOUND`)', content: *problem }
+    EmailTaken: { description: 'Email already registered (`EMAIL_TAKEN`)', content: *problem }
     TooManyRequests:
-      description: 'Troppi tentativi (`RATE_LIMITED`)'
+      description: 'Too many attempts (`RATE_LIMITED`)'
       headers:
-        Retry-After: { schema: { type: integer }, description: Secondi di attesa }
+        Retry-After: { schema: { type: integer }, description: Seconds to wait }
       content: *problem
-    UpstreamUnavailable: { description: 'TMDB non raggiungibile (`UPSTREAM_UNAVAILABLE`)', content: *problem }
+    UpstreamUnavailable: { description: 'TMDB unreachable (`UPSTREAM_UNAVAILABLE`)', content: *problem }
   schemas:
     Locale: { type: string, enum: [it, en], default: it }
     MediaType: { type: string, enum: [movie, tv] }
@@ -508,13 +508,13 @@ components:
       required: [field, rule]
       properties:
         field: { type: string, example: password }
-        rule: { type: string, description: 'Nome del vincolo violato, traducibile dal client', example: Size }
+        rule: { type: string, description: 'Name of the violated constraint, translatable by the client', example: Size }
     SignupRequest:
       type: object
       required: [email, password, firstName, lastName]
       properties:
         email: { type: string, format: email, maxLength: 254 }
-        password: { type: string, format: password, minLength: 8, maxLength: 72, description: 'Al massimo 72 byte UTF-8, limite di BCrypt' }
+        password: { type: string, format: password, minLength: 8, maxLength: 72, description: 'At most 72 UTF-8 bytes, the BCrypt limit' }
         firstName: { type: string, minLength: 1, maxLength: 80 }
         lastName: { type: string, minLength: 1, maxLength: 80 }
         preferredLocale: { $ref: '#/components/schemas/Locale' }
@@ -545,7 +545,7 @@ components:
     UserRole:
       type: string
       enum: [user, admin]
-      description: Serve al client solo per mostrare o nascondere le voci; l'autorizzazione la decide sempre il server
+      description: The client uses it only to show or hide entries; the server always decides authorisation
     AdminUser:
       type: object
       required: [id, email, firstName, lastName, preferredLocale, role, createdAt]
@@ -574,7 +574,7 @@ components:
     ImagePath:
       type: string
       nullable: true
-      description: Percorso TMDB (`/abc.jpg`). Il client sceglie la dimensione adatta.
+      description: TMDB path (`/abc.jpg`). The client chooses the suitable size.
     MediaSummary:
       type: object
       required: [mediaType, tmdbId, title, overview, posterPath, backdropPath, voteAverage, year, genreIds]
@@ -697,5 +697,5 @@ components:
       required: [kind, url, youtubeKey]
       properties:
         kind: { type: string, enum: [hls, mp4, youtube_trailer, none] }
-        url: { type: string, nullable: true, description: Valorizzato per `hls` e `mp4` }
-        youtubeKey: { type: string, nullable: true, description: Valorizzato per `youtube_trailer` }
+        url: { type: string, nullable: true, description: Set for `hls` and `mp4` }
+        youtubeKey: { type: string, nullable: true, description: Set for `youtube_trailer` }

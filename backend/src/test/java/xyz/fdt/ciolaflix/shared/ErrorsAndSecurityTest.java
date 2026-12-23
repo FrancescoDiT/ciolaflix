@@ -172,7 +172,7 @@ class ErrorsAndSecurityTest extends IntegrationTest {
             }
         }
 
-        /** Come le interfacce generate, che portano @Validated sulla classe. */
+        /** Like the generated interfaces, which carry @Validated on the class. */
         @RestController
         @Validated
         static class ValidatedController {

@@ -1,4 +1,4 @@
-# Dalla radice del repository, tramite e2e/run.sh
+# From the repository root, through e2e/run.sh
 FROM node:24-alpine AS tmdb
 WORKDIR /app
 COPY e2e/tmdb.mjs ./
@@ -8,7 +8,7 @@ USER node
 HEALTHCHECK --interval=2s --timeout=2s --retries=10 CMD wget -q -O /dev/null http://127.0.0.1:4000/health || exit 1
 CMD ["node", "tmdb.mjs"]
 
-# La versione deve coincidere con quella di @playwright/test in package.json
+# The version must match that of @playwright/test in package.json
 FROM mcr.microsoft.com/playwright:v1.66.1-noble AS tests
 WORKDIR /app
 COPY e2e/package.json e2e/package-lock.json ./

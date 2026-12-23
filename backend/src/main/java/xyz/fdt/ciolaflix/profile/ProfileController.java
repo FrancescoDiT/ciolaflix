@@ -45,7 +45,7 @@ class ProfileController implements ProfileApi {
         return ResponseEntity.ok(user.toProfile());
     }
 
-    /** Il token può sopravvivere per qualche minuto a un account eliminato. */
+    /** The token may outlive a deleted account by a few minutes. */
     private User currentUser() {
         return users.findById(CurrentUser.requireId()).orElseThrow(CurrentUser::unauthenticated);
     }

@@ -13,12 +13,12 @@ import { formatClock } from "@/lib/time";
 
 type WatchCtaProps = {
   media: MediaKey;
-  /** null quando il server non ha saputo dire che cosa si può riprodurre: si prova comunque. */
+  /** null when the server could not say what can be played: try anyway. */
   kind: PlaybackSource["kind"] | null;
   firstEpisode: EpisodeRef | null;
 };
 
-/** Azione principale della scheda. Per una serie riapre l'episodio salvato. */
+/** Main action of the page. For a TV show it reopens the saved episode. */
 export function WatchCta({ media, kind, firstEpisode }: WatchCtaProps) {
   const t = useTranslations("detail");
   const { data: progress } = useProgress(media);
@@ -50,7 +50,7 @@ export function WatchCta({ media, kind, firstEpisode }: WatchCtaProps) {
       </Button>
     );
   }
-  // Il trailer riguarda la serie intera, non un episodio.
+  // The trailer is about the whole show, not an episode.
   if (kind === "youtube_trailer") return link(playHref(media), t("watchTrailer"));
   if (firstEpisode) {
     return link(

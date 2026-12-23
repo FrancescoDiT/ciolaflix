@@ -6,7 +6,7 @@ import { createHandlers, createMockState } from "@/mocks/handlers";
 export type SentRequest = { method: string; path: string; headers: Headers; body: string; keepalive: boolean };
 
 /**
- * Sostituisce la rete con il mock e si comporta come un browser sui cookie: quelli HttpOnly restano fuori da
+ * Replaces the network with the mock and treats cookies like a browser: HttpOnly ones stay out of
  * document.cookie.
  */
 export function mockApi({ signedIn = false, as = DEMO_EMAIL }: { signedIn?: boolean; as?: string } = {}) {
@@ -39,7 +39,7 @@ export function mockApi({ signedIn = false, as = DEMO_EMAIL }: { signedIn?: bool
     if (cookies.length) headers.set("Cookie", cookies.join("; "));
 
     const response = await getResponse(handlers, new Request(request, { headers }));
-    if (!response) throw new Error(`Nessuna risposta prevista per ${request.method} ${request.url}`);
+    if (!response) throw new Error(`No response defined for ${request.method} ${request.url}`);
     for (const cookie of response.headers.getSetCookie()) {
       const [pair = "", ...attributes] = cookie.split("; ");
       const [name = "", value = ""] = pair.split("=");
@@ -56,7 +56,7 @@ export function mockApi({ signedIn = false, as = DEMO_EMAIL }: { signedIn?: bool
     httpOnly,
     sentTo: (method: string, path: string) =>
       sent.filter((request) => request.method === method && request.path.split("?")[0] === path),
-    /** Ha la precedenza sulle risposte predefinite. */
+    /** Takes precedence over the default responses. */
     override: (...added: HttpHandler[]) => {
       handlers = [...added, ...handlers];
     },

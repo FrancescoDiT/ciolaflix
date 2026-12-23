@@ -8,7 +8,7 @@ async function check(page: Page) {
   const summary = violations.map(({ id, impact, nodes }) => `${impact} ${id}: ${nodes.map((node) => node.target.join(" ")).join(" | ")}`);
   expect.soft(summary, page.url()).toEqual([]);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect.soft(overflow, `scorrimento orizzontale in ${page.url()}`).toBe(0);
+  expect.soft(overflow, `horizontal scrolling in ${page.url()}`).toBe(0);
 }
 
 const PUBLIC_PAGES = [
@@ -21,7 +21,7 @@ const PUBLIC_PAGES = [
   "/it/search",
   "/it/search?q=matrix",
   "/it/search?q=zzz",
-  "/it/search?q=errore502",
+  "/it/search?q=error502",
   "/it/movies/27205",
   "/it/movies/999001",
   "/it/movies/27205?play=1",
@@ -30,11 +30,11 @@ const PUBLIC_PAGES = [
   "/it/tv/1396?season=1&episode=1",
   "/it/login",
   "/en/signup",
-  "/it/non-esiste",
+  "/it/does-not-exist",
 ];
 
 for (const theme of ["dark", "light"]) {
-  test.describe(`tema ${theme}`, () => {
+  test.describe(`${theme} theme`, () => {
     test.beforeEach(({ page }) => page.addInitScript((value) => localStorage.setItem("theme", value), theme));
 
     for (const path of PUBLIC_PAGES) {
@@ -45,14 +45,14 @@ for (const theme of ["dark", "light"]) {
       });
     }
 
-    test("moduli con errori", async ({ page }) => {
+    test("forms with errors", async ({ page }) => {
       await page.goto("/it/signup");
       await page.getByRole("button", { name: "Crea account" }).click();
       await expect(page.getByText("Campo obbligatorio.").first()).toBeVisible();
       await check(page);
     });
 
-    test("menu aperti", async ({ page }) => {
+    test("open menus", async ({ page }) => {
       await page.goto("/it/movies");
       await openMenuOnMobile(page);
       await page.waitForTimeout(400);
@@ -60,7 +60,7 @@ for (const theme of ["dark", "light"]) {
       expect(violations.map(({ id }) => id)).toEqual([]);
     });
 
-    test("profilo e impostazioni", async ({ page }) => {
+    test("profile and settings", async ({ page }) => {
       await signUp(page, "/profile");
       await expect(page.getByText("Non hai ancora preferiti")).toBeVisible();
       await check(page);
@@ -69,7 +69,7 @@ for (const theme of ["dark", "light"]) {
       await check(page);
     });
 
-    test("elenco degli utenti", async ({ page }) => {
+    test("user list", async ({ page }) => {
       await signInAsAdmin(page, "/admin/users");
       await expect(page.getByRole("table")).toBeVisible();
       await check(page);

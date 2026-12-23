@@ -15,9 +15,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.util.WebUtils;
 
 /**
- * Autentica dal cookie di accesso. Non si usa oauth2ResourceServer perché esclude dal controllo CSRF le richieste con
- * un token, e qui il token viaggia in un cookie. Un token non valido equivale a nessun token: le rotte pubbliche
- * restano raggiungibili.
+ * Authenticates from the access cookie. oauth2ResourceServer is not used because it exempts requests with a token from
+ * the CSRF check, and here the token travels in a cookie. An invalid token counts as no token: public routes stay
+ * reachable.
  */
 class AccessTokenFilter extends OncePerRequestFilter {
 

@@ -16,7 +16,7 @@ export function LocaleSwitch({ className }: { className?: string }) {
           type="button"
           lang={locale}
           aria-pressed={locale === current}
-          // Il nome comincia con il testo visibile, così funziona anche con i comandi vocali.
+          // The name starts with the visible text, so it works with voice commands too.
           aria-label={`${locale.toUpperCase()}, ${t(locale)}`}
           onClick={() => changeLocale(locale)}
           className="min-h-8 min-w-9 rounded-full px-2 text-xs font-bold text-muted-foreground uppercase transition hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-pressed:bg-foreground aria-pressed:text-background"

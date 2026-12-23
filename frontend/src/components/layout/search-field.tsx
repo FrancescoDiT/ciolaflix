@@ -10,7 +10,7 @@ const MAX_LENGTH = 100;
 
 type SearchFieldProps = {
   defaultValue?: string;
-  /** Il campo che riceve il focus con il tasto "/". */
+  /** The field that receives focus with the "/" key. */
   shortcut?: boolean;
   onSubmitted?: () => void;
   className?: string;

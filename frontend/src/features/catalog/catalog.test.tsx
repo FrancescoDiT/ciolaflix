@@ -20,7 +20,7 @@ beforeEach(() => {
 });
 const catalogRequests = () => new Set(server.sent.map(({ path }) => path).filter((path) => path.startsWith("/catalog")));
 
-/** Esegue i componenti asincroni contenuti in un elemento, come farebbe il server. */
+/** Runs the async components inside an element, as the server would. */
 async function runServerComponents(node: ReactNode): Promise<void> {
   if (Array.isArray(node)) return void (await Promise.all(node.map(runServerComponents)));
   if (!isValidElement(node)) return;
@@ -31,12 +31,12 @@ async function runServerComponents(node: ReactNode): Promise<void> {
   await runServerComponents(props.children);
 }
 
-it("la home fa al massimo tre richieste diverse al catalogo", async () => {
+it("the home page makes at most three different catalogue requests", async () => {
   await runServerComponents(await HomePage());
   expect(catalogRequests().size).toBe(3);
 });
 
-it("una sezione in errore non coinvolge le altre", async () => {
+it("a failing section does not affect the others", async () => {
   server.override(
     http.get("*/api/v1/catalog/trending", ({ request }) =>
       new URL(request.url).searchParams.get("mediaType") === "tv" ? problem("UPSTREAM_UNAVAILABLE") : undefined,
@@ -44,20 +44,20 @@ it("una sezione in errore non coinvolge le altre", async () => {
   );
   renderApp(
     <>
-      {await MediaRowSection({ title: "Film", load: () => getTrending("it", "movie") })}
-      {await MediaRowSection({ title: "Serie", load: () => getTrending("it", "tv") })}
+      {await MediaRowSection({ title: "Movies", load: () => getTrending("it", "movie") })}
+      {await MediaRowSection({ title: "TV shows", load: () => getTrending("it", "tv") })}
     </>,
   );
-  expect(screen.getByRole("region", { name: "Film" })).toBeInTheDocument();
+  expect(screen.getByRole("region", { name: "Movies" })).toBeInTheDocument();
   expect(screen.getByRole("alert")).toHaveTextContent("Questa sezione non si è caricata");
   expect(screen.getByRole("button", { name: "Riprova" })).toBeInTheDocument();
 });
 
-it("un difetto del codice non viene nascosto come errore di sezione", async () => {
-  await expect(MediaRowSection({ title: "Film", load: () => Promise.reject(new TypeError("difetto")) })).rejects.toThrow("difetto");
+it("a code defect is not hidden as a section error", async () => {
+  await expect(MediaRowSection({ title: "Movies", load: () => Promise.reject(new TypeError("defect")) })).rejects.toThrow("defect");
 });
 
-it("una ricerca senza risultati lo dice", async () => {
+it("a search with no results says so", async () => {
   renderApp(
     await MediaGridSection({
       load: () => searchCatalog("it", "zzz"),
@@ -68,7 +68,7 @@ it("una ricerca senza risultati lo dice", async () => {
   expect(screen.getByText("Nessun risultato")).toBeInTheDocument();
 });
 
-it("oltre l'ultima pagina offre il ritorno alla prima", async () => {
+it("past the last page it offers a way back to the first", async () => {
   renderApp(
     await MediaGridSection({ load: () => getTrending("it", "movie", 400), hrefFor: (page) => `/movies?page=${page}` }),
   );
@@ -76,15 +76,15 @@ it("oltre l'ultima pagina offre il ritorno alla prima", async () => {
   expect(screen.getByRole("link", { name: "Vai alla prima pagina" })).toHaveAttribute("href", "/it/movies?page=1");
 });
 
-it.each(["99999", "abc"])("il genere sconosciuto %s mostra un messaggio e i generi validi", async (genre) => {
+it.each(["99999", "abc"])("the unknown genre %s shows a message and the valid genres", async (genre) => {
   renderApp(await CatalogPage({ mediaType: "movie", searchParams: { genre } }));
   expect(screen.getByText("Genere non trovato")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Azione" })).toBeInTheDocument();
   expect([...catalogRequests()].filter((path) => path.startsWith("/catalog/discover"))).toEqual([]);
 });
 
-it("le chiamate del server al catalogo non portano cookie", async () => {
-  document.cookie = "XSRF-TOKEN=segreto; Path=/";
+it("server calls to the catalogue carry no cookies", async () => {
+  document.cookie = "XSRF-TOKEN=secret; Path=/";
   await getTrending("it");
   expect(server.sent[0]?.headers.has("Cookie")).toBe(false);
 });

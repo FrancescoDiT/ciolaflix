@@ -26,7 +26,7 @@ export function AccountMenu() {
   const logout = useLogout();
   const errorMessage = useErrorMessage();
 
-  // Stessa misura in ogni stato: la barra non si sposta quando la sessione è nota.
+  // Same size in every state: the bar does not shift once the session is known.
   if (session.status === "loading") return <Skeleton className="h-10 w-24 rounded-full" />;
   if (session.status !== "user") {
     return (

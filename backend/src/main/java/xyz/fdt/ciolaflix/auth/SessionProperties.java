@@ -14,7 +14,7 @@ record SessionProperties(String jwtSecret, Duration accessTtl, Duration refreshT
         }
     }
 
-    /** Evita che la chiave finisca nei log insieme al record. */
+    /** Keeps the key from ending up in the logs with the record. */
     @Override
     public String toString() {
         return "SessionProperties[accessTtl=" + accessTtl + ", refreshTtl=" + refreshTtl + "]";

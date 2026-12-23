@@ -13,9 +13,9 @@ const LISTS = {
 } as const;
 
 const TONES = {
-  /** Sopra una locandina, che può avere qualsiasi colore. */
+  /** Over a poster, which can be any colour. */
   image: "size-10 bg-neutral-950/75 text-white hover:bg-neutral-950",
-  /** Accanto ai pulsanti della pagina, con i colori del tema. */
+  /** Next to the page's buttons, in the theme colours. */
   surface: "size-11 border border-input bg-background/60 text-foreground hover:bg-accent",
 } as const;
 

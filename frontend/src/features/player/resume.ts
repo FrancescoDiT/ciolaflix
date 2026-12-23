@@ -4,7 +4,7 @@ import type { EpisodeRef } from "./use-progress-saver";
 const MIN_SECONDS = 5;
 const FINISHED_RATIO = 0.95;
 
-/** Secondi da cui riprendere, oppure null se il titolo è appena iniziato o praticamente finito. */
+/** Seconds to resume from, or null if the title has barely started or is practically finished. */
 export function resumePosition(progress: Progress | null | undefined): number | null {
   if (!progress || progress.positionSeconds < MIN_SECONDS) return null;
   return progress.positionSeconds < progress.durationSeconds * FINISHED_RATIO ? progress.positionSeconds : null;

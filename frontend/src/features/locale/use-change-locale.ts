@@ -12,7 +12,7 @@ import type { AppLocale } from "@/lib/api/types";
 import { queryKeys } from "@/lib/query-keys";
 import { rememberChosenLocale } from "./chosen-locale";
 
-/** Cambia lingua restando nella stessa pagina. Il cookie lo aggiorna il router di next-intl. */
+/** Changes language while staying on the same page. The next-intl router updates the cookie. */
 export function useChangeLocale() {
   const router = useRouter();
   const path = useCurrentPath();
@@ -25,7 +25,7 @@ export function useChangeLocale() {
     if (next === current) return;
     rememberChosenLocale(next);
     if (session.status === "user" && session.user.preferredLocale !== next) {
-      // La pagina cambia lingua subito; se il salvataggio fallisce la scelta vale comunque su questo dispositivo.
+      // The page changes language at once; if saving fails, the choice still applies on this device.
       unwrap(api.PATCH("/me", { body: { preferredLocale: next }, params: csrf }))
         .then((profile) => queryClient.setQueryData(queryKeys.session, profile))
         .catch(() => undefined);

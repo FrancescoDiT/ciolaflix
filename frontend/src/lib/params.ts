@@ -6,7 +6,7 @@ export function firstParam(value: SearchParam): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
 
-/** Intero positivo, oppure undefined. Accetta solo cifre: "1e3" e "0x10" non sono numeri di pagina. */
+/** Positive integer, or undefined. Accepts digits only: "1e3" and "0x10" are not page numbers. */
 export function positiveInt(value: SearchParam): number | undefined {
   const text = firstParam(value);
   if (!text || !/^\d{1,15}$/.test(text)) return undefined;
@@ -14,12 +14,12 @@ export function positiveInt(value: SearchParam): number | undefined {
   return number > 0 ? number : undefined;
 }
 
-/** Come positiveInt ma ammette lo zero: la stagione 0 contiene gli speciali. */
+/** Like positiveInt but allows zero: season 0 holds the specials. */
 export function nonNegativeInt(value: SearchParam): number | undefined {
   return firstParam(value) === "0" ? 0 : positiveInt(value);
 }
 
-/** Numero di pagina sempre dentro i limiti del contratto. */
+/** Page number always within the contract's limits. */
 export function pageParam(value: SearchParam): number {
   return Math.min(positiveInt(value) ?? 1, MAX_PAGE);
 }

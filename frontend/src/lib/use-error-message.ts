@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { ApiError } from "./api/errors";
 import type { FieldError } from "./api/types";
 
-/** Traduce il codice dell'errore. Il testo del server non arriva mai all'utente. */
+/** Translates the error code. The server's text never reaches the user. */
 export function useErrorMessage() {
   const t = useTranslations("errors");
   return (error: unknown): string => {
@@ -18,7 +18,7 @@ export function useErrorMessage() {
 
 const RULES = ["NotBlank", "NotNull", "NotEmpty", "Size", "Email", "Pattern", "Min", "Max"] as const;
 
-/** Traduce il vincolo violato su un campo, con un testo generico per i vincoli sconosciuti. */
+/** Translates the constraint violated on a field, with a generic text for unknown constraints. */
 export function useRuleMessage() {
   const t = useTranslations("errors.rule");
   return ({ rule }: FieldError): string => t(RULES.find((known) => known === rule) ?? "unknown");

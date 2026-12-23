@@ -24,7 +24,7 @@ type LibraryTabProps<Item> = {
   renderItem: (item: Item) => ReactNode;
 };
 
-/** Stati comuni alle tre liste del profilo: caricamento, errore, vuoto e pagine. */
+/** States shared by the three profile lists: loading, error, empty and pages. */
 export function LibraryTab<Item>({ query, page, onPageChange, empty, renderItem }: LibraryTabProps<Item>) {
   const t = useTranslations("profile");
   if (!query.data) return query.isError ? <ErrorState onRetry={() => void query.refetch()} /> : <GridSkeleton />;
@@ -45,7 +45,7 @@ export function LibraryTab<Item>({ query, page, onPageChange, empty, renderItem 
   return (
     <div aria-busy={query.isPlaceholderData}>
       <MediaGrid>{items.map(renderItem)}</MediaGrid>
-      {/* Togliere l'ultimo titolo di una pagina la svuota: si può sempre tornare indietro. */}
+      {/* Removing the last title on a page empties it: going back is always possible. */}
       <Pagination page={page} totalPages={Math.max(totalPages, page)} onChange={onPageChange} />
     </div>
   );

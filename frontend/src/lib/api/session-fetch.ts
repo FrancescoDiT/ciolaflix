@@ -8,7 +8,7 @@ const REFRESH_LOCK = "ciolaflix-session-refresh";
 type Listener = () => void;
 const sessionLostListeners = new Set<Listener>();
 
-/** Avvisa quando il refresh fallisce e la sessione è quindi chiusa. */
+/** Notifies when the refresh fails and the session is therefore over. */
 export function onSessionLost(listener: Listener): () => void {
   sessionLostListeners.add(listener);
   return () => sessionLostListeners.delete(listener);
@@ -25,7 +25,7 @@ function readCsrfToken(): string | null {
 
 let pendingCsrf: Promise<void> | null = null;
 
-/** Il cookie si legge a ogni scrittura: il server può cambiarlo o cancellarlo, per esempio dopo il login. */
+/** The cookie is read on every write: the server may change or delete it, for example after login. */
 export async function ensureCsrfToken(force = false): Promise<string> {
   const current = force ? null : readCsrfToken();
   if (current) return current;
@@ -73,8 +73,8 @@ async function requestRefresh(): Promise<Response> {
 }
 
 /**
- * Una sola richiesta di refresh alla volta: la promessa è condivisa nella scheda e il lock vale fra schede. Il refresh
- * token ruota a ogni uso, quindi due richieste contemporanee con lo stesso token chiuderebbero la sessione.
+ * One refresh request at a time: the promise is shared within the tab and the lock applies across tabs. The refresh token
+ * rotates on every use, so two simultaneous requests with the same token would close the session.
  */
 function refreshSession(): Promise<Response> {
   pendingRefresh ??= Promise.resolve(
@@ -96,6 +96,6 @@ export async function sessionFetch(request: Request): Promise<Response> {
 
   const refreshed = await refreshSession();
   if (refreshed.ok) return sendWithCsrfRetry(retry);
-  // Solo un rifiuto esplicito significa "ospite". Un guasto temporaneo resta un guasto, non una disconnessione.
+  // Only an explicit refusal means "guest". A temporary failure stays a failure, not a logout.
   return refreshed.status === 401 ? response : refreshed.clone();
 }

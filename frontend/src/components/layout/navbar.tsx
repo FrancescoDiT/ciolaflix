@@ -35,7 +35,7 @@ export function Navbar() {
   const tCommon = useTranslations("common");
   const pathname = usePathname();
   const scrolled = useScrolled();
-  // Il menu è aperto solo sulla pagina in cui è stato aperto: qualsiasi navigazione lo chiude.
+  // The menu is open only on the page where it was opened: any navigation closes it.
   const [menuPath, setMenuPath] = useState<string | null>(null);
   const setMenuOpen = (open: boolean) => setMenuPath(open ? pathname : null);
   const isCurrent = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
@@ -60,7 +60,7 @@ export function Navbar() {
   return (
     <header
       data-scrolled={scrolled}
-      // In cima è trasparente solo nel tema scuro: su un'immagine scura il testo del tema chiaro non si leggerebbe.
+      // Transparent at the top only in the dark theme: light theme text would be unreadable over a dark image.
       className="glass fixed inset-x-0 top-0 z-40 border-b transition-colors duration-300 dark:data-[scrolled=false]:border-transparent dark:data-[scrolled=false]:bg-transparent dark:data-[scrolled=false]:bg-linear-to-b dark:data-[scrolled=false]:from-background/85 dark:data-[scrolled=false]:to-transparent dark:data-[scrolled=false]:backdrop-filter-none"
     >
       <nav aria-label={t("main")} className="page-gutter flex h-16 items-center gap-3 lg:gap-6">

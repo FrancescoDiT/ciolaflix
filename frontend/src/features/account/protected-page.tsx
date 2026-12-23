@@ -10,7 +10,7 @@ import { useSession } from "@/features/session/use-session";
 import { useRouter } from "@/i18n/navigation";
 import type { UserProfile } from "@/lib/api/types";
 
-/** Mostra il contenuto solo con una sessione. Un ospite va al login e poi torna qui. */
+/** Shows the content only with a session. A guest goes to the login page and then returns here. */
 export function ProtectedPage({ children }: { children: (user: UserProfile) => ReactNode }) {
   const t = useTranslations("errors");
   const session = useSession();

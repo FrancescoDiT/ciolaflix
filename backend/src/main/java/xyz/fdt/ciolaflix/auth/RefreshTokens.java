@@ -18,8 +18,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Token opachi, ruotati a ogni uso. Ogni accesso apre una famiglia: riusare un token già consumato fa sospettare un
- * furto e revoca tutta la famiglia, salvo pochi secondi di tolleranza per due schede che rinnovano insieme.
+ * Opaque tokens, rotated on every use. Each login opens a family: reusing an already consumed token suggests a theft and
+ * revokes the whole family, except for a few seconds of tolerance for two tabs renewing together.
  */
 @Component
 @Retryable(includes = PessimisticLockingFailureException.class, maxRetries = 4, delay = 20, jitter = 20)
@@ -44,7 +44,7 @@ class RefreshTokens {
         return issue(userId, UUID.randomUUID().toString(), remember);
     }
 
-    /** Vuoto se la sessione non è più valida. Non lancia eccezioni, che annullerebbero anche la revoca. */
+    /** Empty if the session is no longer valid. Throws no exceptions, which would also roll back the revocation. */
     @Transactional
     public Optional<Issued> rotate(String value) {
         String hash = hash(value);

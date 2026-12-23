@@ -137,7 +137,7 @@ export const TITLES: MockTitle[] = [
     posterPath: "/udDclJoHjfjb8Ekgsd4FDteOkCU.jpg", backdropPath: null,
     voteAverage: 8.1, year: 2019, genreIds: [80, 53, 18], people: ["Todd Phillips"], runtimeMinutes: 122,
   },
-  // Dati mancanti: servono a verificare che l'interfaccia non inventi nulla.
+  // Missing data: used to check that the interface invents nothing.
   {
     mediaType: "movie", tmdbId: 999001, title: { it: "Film senza locandina", en: "Movie without a poster" },
     overview: same(""), posterPath: null, backdropPath: null, voteAverage: 0, year: null, genreIds: [], people: [],
@@ -171,8 +171,8 @@ export function mockEpisodes(locale: AppLocale, seasonNumber: number): Episode[]
 }
 
 export const CAST: CastMember[] = [
-  { name: "Ada Esempio", character: "Protagonista", profilePath: null },
-  { name: "Bruno Prova", character: "Antagonista", profilePath: null },
+  { name: "Ada Example", character: "Protagonist", profilePath: null },
+  { name: "Bruno Sample", character: "Antagonist", profilePath: null },
   { name: "Carla Test", character: null, profilePath: null },
 ];
 
@@ -198,12 +198,12 @@ export function findTitle(mediaType: string, tmdbId: number): MockTitle | undefi
   return TITLES.find((entry) => entry.mediaType === mediaType && entry.tmdbId === tmdbId);
 }
 
-/** Utenti di esempio per l'elenco degli amministratori, dal più recente. */
+/** Sample users for the administrators' list, most recent first. */
 export const MOCK_USERS: AdminUser[] = Array.from({ length: 43 }, (_, index) => ({
   id: 1000 - index,
-  email: `utente${43 - index}@example.com`,
+  email: `user${43 - index}@example.com`,
   firstName: ["Ada", "Bruno", "Carla", "Dario"][index % 4] ?? "Ada",
-  lastName: `Esempio ${43 - index}`,
+  lastName: `Example ${43 - index}`,
   preferredLocale: index % 3 === 0 ? "en" : "it",
   role: "user",
   createdAt: new Date(Date.UTC(2026, 10, 30) - index * 86_400_000).toISOString(),

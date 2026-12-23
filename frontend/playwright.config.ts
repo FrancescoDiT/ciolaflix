@@ -8,7 +8,7 @@ const env = {
   BACKEND_INTERNAL_URL: `http://localhost:${MOCK_PORT}`,
 };
 
-/** Prova la build di produzione contro il mock, senza rete esterna. */
+/** Tests the production build against the mock, without an external network. */
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,

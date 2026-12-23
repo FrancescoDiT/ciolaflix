@@ -5,21 +5,21 @@ import { ClapperboardIcon } from "lucide-react";
 import Image from "next/image";
 import { useState } from "react";
 
-/** Il file di origine più piccolo che basta per ogni uso: next/image ne ricava poi le misure per lo schermo. */
+/** The smallest source file that suffices for each use: next/image then derives the sizes for the screen. */
 const SOURCE_SIZE = { poster: "w500", backdrop: "w1280", still: "w300", profile: "w185" } as const;
 
 type TmdbImageProps = {
   path: string | null;
   kind: keyof typeof SOURCE_SIZE;
   sizes: string;
-  /** Vuoto quando il titolo è già scritto accanto all'immagine. */
+  /** Empty when the title is already written next to the image. */
   alt?: string;
-  /** Solo per l'immagine principale della pagina. */
+  /** Only for the main image of the page. */
   preload?: boolean;
   className?: string;
 };
 
-/** Riempie il contenitore, che deve avere una posizione e una misura proprie. */
+/** Fills its container, which must have its own position and size. */
 export function TmdbImage({ path, kind, sizes, alt = "", preload = false, className }: TmdbImageProps) {
   const [failedPath, setFailedPath] = useState<string | null>(null);
 

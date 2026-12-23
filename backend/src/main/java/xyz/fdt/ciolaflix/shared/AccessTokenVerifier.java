@@ -4,6 +4,6 @@ import java.util.Optional;
 
 public interface AccessTokenVerifier {
 
-    /** L'utente, se il token è valido. */
+    /** The user, if the token is valid. */
     Optional<CurrentUser> verify(String token);
 }

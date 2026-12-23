@@ -4,8 +4,8 @@ const AUTH_PAGES = ["/login", "/signup"];
 const LOCALE_PREFIX = new RegExp(`^/(${routing.locales.join("|")})(?=/|$)`);
 
 /**
- * Accetta solo percorsi di questo sito e restituisce il percorso senza lingua, perché la aggiunge il router. Tutto il
- * resto, compresi `//host` e `/\host` che il browser interpreta come siti esterni, porta alla home.
+ * Accepts only paths of this site and returns the path without the language, because the router adds it. Everything else,
+ * including `//host` and `/\host`, which browsers treat as external sites, leads to the home page.
  */
 export function safeNext(value: string | null | undefined): string {
   if (!value?.startsWith("/")) return "/";

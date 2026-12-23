@@ -1,7 +1,7 @@
 import { expect, test as base, type Page } from "@playwright/test";
 
-const PASSWORD = "prova-e2e-password";
-/** Più della durata dell'accesso impostata in e2e/compose.yaml. */
+const PASSWORD = "test-e2e-password";
+/** Longer than the access token lifetime set in e2e/compose.yaml. */
 const ACCESS_EXPIRY_MS = 6_000;
 
 const test = base.extend<{ pageErrors: string[] }>({
@@ -20,7 +20,7 @@ async function signUp(page: Page, next = "/") {
   const email = `e2e-${crypto.randomUUID()}@example.com`;
   await page.goto(`/it/signup?next=${encodeURIComponent(next)}`);
   await page.getByLabel("Nome", { exact: true }).fill("Ada");
-  await page.getByLabel("Cognome").fill("Esempio");
+  await page.getByLabel("Cognome").fill("Example");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Crea account" }).click();
@@ -36,19 +36,19 @@ async function signIn(page: Page, email: string, password: string, next = "/") {
   await expect(page).not.toHaveURL(/login/);
 }
 
-/** Preme e aspetta che il server abbia salvato: un'interfaccia ottimista cambia prima. */
+/** Clicks and waits for the server to save: an optimistic interface changes earlier. */
 async function toggle(page: Page, name: string) {
   const saved = page.waitForResponse((r) => r.request().method() !== "GET" && /\/me\/(favorites|watchlist)\//.test(r.url()) && r.status() !== 401);
   await page.getByRole("button", { name }).first().click();
   expect((await saved).status()).toBe(204);
 }
 
-test("registrazione, preferito, ricarica e uscita", async ({ page }) => {
+test("sign-up, favourite, reload and logout", async ({ page }) => {
   const email = await signUp(page, "/movies/603");
   await toggle(page, "Aggiungi Matrix ai preferiti");
   await page.reload();
   await expect(page.getByRole("button", { name: "Togli Matrix dai preferiti" }).first()).toBeVisible();
-  // La serie con lo stesso numero non è un preferito
+  // The TV show with the same number is not a favourite
   await page.goto("/it/tv/603");
   await expect(page.getByRole("button", { name: "Aggiungi Serie seicentotre ai preferiti" }).first()).toBeVisible();
 
@@ -63,7 +63,7 @@ test("registrazione, preferito, ricarica e uscita", async ({ page }) => {
   await expect(page.locator("main").getByRole("link", { name: "Matrix" })).toBeVisible();
 });
 
-test("la sessione si rinnova da sola quando l'accesso scade", async ({ page }) => {
+test("the session renews itself when the access token expires", async ({ page }) => {
   await signUp(page, "/movies/603");
   await expect(page.getByRole("button", { name: /account di Ada/ })).toBeVisible();
   await page.waitForTimeout(ACCESS_EXPIRY_MS);
@@ -77,10 +77,10 @@ test("la sessione si rinnova da sola quando l'accesso scade", async ({ page }) =
   await expect(page.getByRole("heading", { name: /Ada/ })).toBeVisible();
 });
 
-test("la lingua cambia testi e catalogo e si salva nell'account", async ({ page, browser }) => {
+test("the language changes texts and catalogue and is saved in the account", async ({ page, browser }) => {
   const email = await signUp(page, "/movies/155");
   await expect(page.getByRole("heading", { level: 1, name: "Il cavaliere oscuro" })).toBeVisible();
-  // Trama italiana assente: si usa quella inglese
+  // No Italian overview: the English one is used
   await expect(page.getByText("Batman faces the Joker.").first()).toBeVisible();
   const saved = page.waitForResponse((r) => r.request().method() === "PATCH" && r.status() !== 401);
   await page.getByRole("button", { name: "English" }).click();
@@ -88,7 +88,7 @@ test("la lingua cambia testi e catalogo e si salva nell'account", async ({ page,
   await expect(page.getByRole("heading", { level: 1, name: "The Dark Knight" })).toBeVisible();
   expect((await saved).status()).toBe(200);
 
-  // Un altro dispositivo, dove non è stata scelta alcuna lingua
+  // Another device, where no language has been chosen
   const context = await browser.newContext({ locale: "it-IT", baseURL: process.env.BASE_URL });
   const otherDevice = await context.newPage();
   await signIn(otherDevice, email, PASSWORD);
@@ -96,7 +96,7 @@ test("la lingua cambia testi e catalogo e si salva nell'account", async ({ page,
   await context.close();
 });
 
-test("la prima visita segue la lingua del browser", async ({ browser }) => {
+test("the first visit follows the browser language", async ({ browser }) => {
   for (const [locale, path] of [["en-GB", "/en"], ["it-IT", "/it"], ["fr-FR", "/it"]] as const) {
     const context = await browser.newContext({ locale, baseURL: process.env.BASE_URL });
     const page = await context.newPage();
@@ -106,7 +106,7 @@ test("la prima visita segue la lingua del browser", async ({ browser }) => {
   }
 });
 
-test("un file autorizzato si guarda e si riprende dallo stesso punto", async ({ page }) => {
+test("an authorised file plays and resumes from the same point", async ({ page }) => {
   await signUp(page, "/tv/1396?season=1&episode=1");
   await page.getByRole("button", { name: "Riproduci" }).click();
   await expect(page.getByRole("button", { name: "Pausa" })).toBeVisible();
@@ -124,13 +124,13 @@ test("un file autorizzato si guarda e si riprende dallo stesso punto", async ({ 
   await page.waitForFunction(() => (document.querySelector("video")?.currentTime ?? 0) >= 10);
 });
 
-test("la ricerca trova i titoli e ignora le persone", async ({ page }) => {
+test("search finds titles and ignores people", async ({ page }) => {
   await page.goto("/it/search?q=matrix");
   await expect(page.locator("main").getByRole("link", { name: "Matrix" })).toBeVisible();
   await expect(page.locator("main")).not.toContainText("Keanu Reeves");
 });
 
-test("solo un amministratore vede gli utenti", async ({ page }) => {
+test("only an administrator sees the users", async ({ page }) => {
   await page.goto("/it/admin/users");
   await expect(page).toHaveURL(/\/it\/login\?next=/);
   expect((await page.request.get("/api/v1/admin/users")).status()).toBe(401);
@@ -149,7 +149,7 @@ test("solo un amministratore vede gli utenti", async ({ page }) => {
   await expect(page.getByRole("table")).toContainText(email);
 });
 
-test("dall'esterno si raggiunge solo ciò che serve", async ({ page, request }) => {
+test("only what is needed is reachable from outside", async ({ page, request }) => {
   await signUp(page);
   const cookies = await page.context().cookies();
   for (const name of ["ciolaflix_access", "ciolaflix_refresh"]) {

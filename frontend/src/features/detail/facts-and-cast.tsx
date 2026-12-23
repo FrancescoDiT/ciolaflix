@@ -11,7 +11,7 @@ type FactsAndCastProps = {
   cast: CastMember[];
 };
 
-/** Mostra solo i dati presenti: una voce vuota sparisce insieme alla sua etichetta. */
+/** Shows only the data available: an empty entry disappears along with its label. */
 export function FactsAndCast({ people, genres, genreBasePath, cast }: FactsAndCastProps) {
   const t = useTranslations("detail");
   const hasFacts = people.names.length > 0 || genres.length > 0;
@@ -55,7 +55,7 @@ export function FactsAndCast({ people, genres, genreBasePath, cast }: FactsAndCa
           </h2>
           <ul className="grid gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-3">
             {cast.map((member, index) => (
-              // La stessa persona può comparire due volte con ruoli diversi.
+              // The same person can appear twice with different roles.
               <li key={`${member.name}-${index}`} className="flex items-center gap-3.5">
                 <div className="relative size-16 shrink-0 overflow-hidden rounded-full bg-muted">
                   <TmdbImage path={member.profilePath} kind="profile" sizes="64px" />

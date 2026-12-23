@@ -13,7 +13,7 @@ export function ShareButton({ title, href, locale }: { title: string; href: stri
   const share = async () => {
     const url = `${window.location.origin}${getPathname({ href, locale })}`;
     if (navigator.share) {
-      // Chiudere il pannello di condivisione rifiuta la promessa: non è un errore.
+      // Closing the share panel rejects the promise: it is not an error.
       await navigator.share({ title, url }).catch(() => undefined);
       return;
     }

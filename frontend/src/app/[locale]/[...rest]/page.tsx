@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 
-/** Ogni indirizzo sconosciuto sotto la lingua mostra la pagina "non trovata" già tradotta. */
+/** Every unknown address under the language shows the "not found" page, already translated. */
 export default function UnknownPage() {
   notFound();
 }

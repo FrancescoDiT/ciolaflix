@@ -48,7 +48,7 @@ export function FormField({ label, hint, error, type = "text", ...props }: FormF
   );
 }
 
-/** Errore che riguarda l'intero modulo. */
+/** Error that concerns the whole form. */
 export function FormAlert({ message }: { message?: string }) {
   if (!message) return null;
   return (

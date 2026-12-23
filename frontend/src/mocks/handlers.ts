@@ -54,7 +54,7 @@ export function createMockState(): MockState {
       {
         password: DEMO_PASSWORD,
         createdAt: "2026-12-01T10:00:00Z",
-        profile: { id: 1, email: DEMO_EMAIL, firstName: "Demo", lastName: "Utente", preferredLocale: "it", role: "user" },
+        profile: { id: 1, email: DEMO_EMAIL, firstName: "Demo", lastName: "User", preferredLocale: "it", role: "user" },
         favorites: [{ mediaType: "movie", tmdbId: 27205 }],
         watchlist: [{ mediaType: "tv", tmdbId: 1396 }],
         progress: [
@@ -71,7 +71,7 @@ export function createMockState(): MockState {
       {
         password: ADMIN_PASSWORD,
         createdAt: "2026-12-02T10:00:00Z",
-        profile: { id: 2, email: ADMIN_EMAIL, firstName: "Admin", lastName: "Utente", preferredLocale: "it", role: "admin" },
+        profile: { id: 2, email: ADMIN_EMAIL, firstName: "Admin", lastName: "User", preferredLocale: "it", role: "admin" },
         favorites: [],
         watchlist: [],
         progress: [],
@@ -130,7 +130,7 @@ function mediaPage(entries: MockTitle[], url: URL, offset = 0, totalPages = TOTA
   };
 }
 
-/** Lo stesso mock serve i test e, tramite src/mocks/server.ts, lo sviluppo senza backend. */
+/** The same mock serves the tests and, through src/mocks/server.ts, development without a backend. */
 export function createHandlers(state: MockState = createMockState()) {
   const accountOf = (request: Request): Account | undefined => {
     const id = state.access.get(cookieOf(request, "ciolaflix_access") ?? "");
@@ -155,7 +155,7 @@ export function createHandlers(state: MockState = createMockState()) {
 
   type Info = { request: Request; params: Record<string, string | readonly string[] | undefined> };
 
-  /** Controlli comuni alle rotte dell'utente: sessione, poi CSRF sulle scritture. */
+  /** Checks shared by the user routes: session, then CSRF on writes. */
   const forUser =
     (run: (account: Account, info: Info, url: URL) => Response | Promise<Response>) => (info: Info) => {
       const account = accountOf(info.request);
@@ -290,7 +290,7 @@ export function createHandlers(state: MockState = createMockState()) {
     http.get(`${API}/catalog/search`, ({ request }) => {
       const url = new URL(request.url);
       const query = (url.searchParams.get("q") ?? "").toLowerCase();
-      if (query === "errore502") return problem("UPSTREAM_UNAVAILABLE");
+      if (query === "error502") return problem("UPSTREAM_UNAVAILABLE");
       const entries = TITLES.filter((entry) =>
         Object.values(entry.title).some((title) => title.toLowerCase().includes(query)),
       );

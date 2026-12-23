@@ -11,7 +11,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import xyz.fdt.ciolaflix.auth.AttemptLimiter;
 import xyz.fdt.ciolaflix.catalog.TmdbCache;
 
-/** Applicazione completa su MariaDB vera e TMDB simulato, con tabelle, cache e contatori vuoti all'inizio di ogni test. */
+/** Full application on a real MariaDB and a simulated TMDB, with empty tables, caches and counters before each test. */
 @SpringBootTest(properties = {
     "JWT_SECRET=test-only-secret-with-more-than-32-bytes",
     "TMDB_API_TOKEN=test-token",

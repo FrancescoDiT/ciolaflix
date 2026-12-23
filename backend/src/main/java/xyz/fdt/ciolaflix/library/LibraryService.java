@@ -17,7 +17,7 @@ import xyz.fdt.ciolaflix.api.model.MediaSummary;
 import xyz.fdt.ciolaflix.api.model.MediaType;
 import xyz.fdt.ciolaflix.catalog.CatalogService;
 
-/** Preferiti e lista da vedere. */
+/** Favourites and watchlist. */
 @Service
 @Retryable(includes = PessimisticLockingFailureException.class, maxRetries = 4, delay = 20, jitter = 20)
 class LibraryService {

@@ -12,7 +12,7 @@ import xyz.fdt.ciolaflix.api.model.UserPage;
 import xyz.fdt.ciolaflix.auth.User;
 import xyz.fdt.ciolaflix.auth.UserRepository;
 
-/** SecurityConfig riserva l'intero percorso /admin al ruolo admin. */
+/** SecurityConfig restricts the whole /admin path to the admin role. */
 @RestController
 class AdminController implements AdminApi {
 

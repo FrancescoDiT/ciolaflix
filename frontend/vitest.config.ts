@@ -7,7 +7,7 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),
-      // next-intl importa next/navigation senza estensione: fuori da Next.js va risolto a mano.
+      // next-intl imports next/navigation without an extension: outside Next.js it must be resolved by hand.
       "next/navigation": "next/navigation.js",
     },
   },

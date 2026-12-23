@@ -22,7 +22,7 @@ import tools.jackson.databind.json.JsonMapper;
 import xyz.fdt.ciolaflix.api.model.ErrorCode;
 import xyz.fdt.ciolaflix.api.model.UserRole;
 
-/** L'origine è una sola, dietro lo stesso proxy: non serve alcuna configurazione CORS. */
+/** There is a single origin, behind the same proxy: no CORS configuration is needed. */
 @Configuration
 class SecurityConfig {
 
@@ -58,7 +58,7 @@ class SecurityConfig {
                 .build();
     }
 
-    /** Il login ha un percorso proprio: evita che Spring Boot crei un utente predefinito con password nei log. */
+    /** Login has its own path: this keeps Spring Boot from creating a default user with its password in the logs. */
     @Bean
     AuthenticationManager noDefaultUser() {
         return authentication -> {

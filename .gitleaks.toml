@@ -2,7 +2,7 @@
 useDefault = true
 
 [[allowlists]]
-description = "Token senza firma, scritto a mano per verificare che venga rifiutato"
+description = "Unsigned token, written by hand to check that it is rejected"
 condition = "AND"
 paths = ['''^backend/src/test/java/xyz/fdt/ciolaflix/auth/AuthTest\.java$''']
 regexes = ['''eyJhbGciOiJub25lIn0\.''']

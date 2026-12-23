@@ -7,7 +7,7 @@ import { Link } from "@/i18n/navigation";
 type PaginationProps = {
   page: number;
   totalPages: number;
-  /** Con hrefFor le pagine sono link; con onChange sono pulsanti, per gli elenchi caricati nel browser. */
+  /** With hrefFor the pages are links; with onChange they are buttons, for lists loaded in the browser. */
   hrefFor?: (page: number) => string;
   onChange?: (page: number) => void;
 };

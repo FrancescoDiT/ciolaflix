@@ -6,7 +6,7 @@ import { getPlayback } from "@/lib/api/server";
 import type { AppLocale, MediaKey, PlaybackSource } from "@/lib/api/types";
 import type { EpisodeRef } from "@/features/player/use-progress-saver";
 
-/** Un titolo inesistente mostra la pagina "non trovata"; gli altri errori arrivano a error.tsx, che offre "riprova". */
+/** A title that does not exist shows the "not found" page; other errors reach error.tsx, which offers "try again". */
 export async function orNotFound<T>(request: Promise<T>): Promise<T> {
   try {
     return await request;
@@ -16,7 +16,7 @@ export async function orNotFound<T>(request: Promise<T>): Promise<T> {
   }
 }
 
-/** null quando la sorgente non si può conoscere: la scheda resta utilizzabile. */
+/** null when the source cannot be known: the page stays usable. */
 export async function loadPlayback(
   locale: AppLocale,
   { mediaType, tmdbId }: MediaKey,

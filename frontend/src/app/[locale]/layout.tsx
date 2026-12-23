@@ -36,7 +36,7 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
   const nonce = (await headers()).get("x-nonce") ?? undefined;
 
   return (
-    // next-themes scrive la classe del tema prima dell'idratazione.
+    // next-themes writes the theme class before hydration.
     <html lang={locale} className={`${bigShoulders.variable} ${figtree.variable}`} suppressHydrationWarning>
       <body className="flex min-h-svh flex-col">
         <NextIntlClientProvider>
@@ -48,7 +48,7 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
               {t("skipToContent")}
             </a>
             <Navbar />
-            {/* Alto almeno quanto lo schermo: il piè di pagina non si vede saltare mentre arrivano i contenuti. */}
+            {/* At least as tall as the screen: the footer is not seen jumping while content arrives. */}
             <main id="content" tabIndex={-1} className="min-h-svh flex-1 outline-none">
               {children}
             </main>

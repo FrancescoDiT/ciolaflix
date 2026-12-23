@@ -1,29 +1,29 @@
-# Contratto API
+# API contract
 
-`openapi.yaml` è scritto a mano ed è l'unica fonte di verità. Frontend e backend generano il codice da qui; il
-codice generato non si modifica e non si committa.
+`openapi.yaml` is written by hand and is the single source of truth. The frontend and backend generate code from it;
+generated code is neither edited nor committed.
 
-| Lato | Generatore | Uso |
+| Side | Generator | Use |
 | --- | --- | --- |
-| Frontend | `openapi-typescript` + `openapi-fetch` | tipi e client |
-| Backend | `openapi-generator-maven-plugin` (`spring`, `interfaceOnly`) | interfacce dei controller e DTO |
+| Frontend | `openapi-typescript` + `openapi-fetch` | types and client |
+| Backend | `openapi-generator-maven-plugin` (`spring`, `interfaceOnly`) | controller interfaces and DTOs |
 
-Validazione, dalla radice del repository:
+Validation, from the repository root:
 
 ```bash
 npx -y @redocly/cli@2.98.0 lint contracts/openapi.yaml --config contracts/redocly.yaml
 ```
 
-## Modifiche
+## Changes
 
-Si cambia prima il contratto, poi il codice dei due lati. Una modifica va in un commit dedicato (`contract: …`) che tocca
-solo `contracts/`. Le aggiunte compatibili sono libere; una modifica incompatibile richiede di aggiornare insieme
-frontend e backend.
+Change the contract first, then the code on both sides. A change goes in a dedicated commit (`contract: …`) that touches
+only `contracts/`. Compatible additions are free; an incompatible change requires updating the frontend and backend
+together.
 
-## Scelte principali
+## Main choices
 
-- **Azioni idempotenti con PUT e DELETE sulla risorsa**, al posto di `POST /add` e `DELETE` con body.
-- **Liste con metadati inclusi**: `/me/favorites`, `/me/watchlist` e `/me/progress` restituiscono titolo e locandina,
-  quindi il client non fa più una richiesta per ogni elemento.
-- **Risposte del catalogo tipizzate e normalizzate**, al posto del JSON grezzo di TMDB.
-- **OpenAPI 3.0.3** e non 3.1, perché il generatore Spring gestisce meglio `nullable` in questa versione.
+- **Idempotent actions with PUT and DELETE on the resource**, instead of `POST /add` and `DELETE` with a body.
+- **Lists that include metadata**: `/me/favorites`, `/me/watchlist` and `/me/progress` return title and poster, so the
+  client no longer makes one request per item.
+- **Typed, normalised catalogue responses**, instead of raw TMDB JSON.
+- **OpenAPI 3.0.3** rather than 3.1, because the Spring generator handles `nullable` better in this version.

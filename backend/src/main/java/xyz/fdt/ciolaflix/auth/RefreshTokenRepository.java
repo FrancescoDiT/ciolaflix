@@ -10,7 +10,7 @@ interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long> {
 
     Optional<RefreshToken> findByTokenHash(String tokenHash);
 
-    /** Consumo atomico: fra due richieste con lo stesso token, una sola ottiene 1. */
+    /** Atomic consumption: of two requests with the same token, only one gets 1. */
     @Modifying
     @Query("""
             update RefreshToken t set t.usedAt = :now

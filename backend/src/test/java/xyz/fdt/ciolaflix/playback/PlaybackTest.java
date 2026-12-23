@@ -37,7 +37,7 @@ class PlaybackTest extends IntegrationTest {
     void authorizedFilesComeFirstAndDoNotNeedTmdb() throws Exception {
         client.get("/playback/movie/1").andExpect(status().isOk())
                 .andExpect(jsonPath("$.kind").value("mp4"))
-                .andExpect(jsonPath("$.url").value("/media/film.mp4"))
+                .andExpect(jsonPath("$.url").value("/media/movie.mp4"))
                 .andExpect(jsonPath("$.youtubeKey").value(nullValue()));
         client.get("/playback/tv/1?seasonNumber=1&episodeNumber=2").andExpect(jsonPath("$.kind").value("hls"));
         assertThat(TmdbStub.requests()).isZero();
@@ -64,7 +64,7 @@ class PlaybackTest extends IntegrationTest {
 
     @Test
     void missingSourcesAndTitles() throws Exception {
-        TmdbStub.title("movie", 4, "Film");
+        TmdbStub.title("movie", 4, "Movie");
         client.get("/playback/movie/4").andExpect(status().isOk()).andExpect(jsonPath("$.kind").value("none"));
         client.get("/playback/movie/404").andExpect(status().isNotFound());
         TmdbStub.down();

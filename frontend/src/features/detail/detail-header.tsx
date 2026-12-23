@@ -10,10 +10,10 @@ import { ShareButton } from "./share-button";
 
 type DetailHeaderProps = {
   media: MediaSummary;
-  /** Dati brevi accanto all'anno, per esempio la durata. */
+  /** Short facts next to the year, for example the duration. */
   facts: string[];
   action: ReactNode;
-  /** Con il player aperto lo sfondo non serve: l'intestazione diventa compatta. */
+  /** With the player open the backdrop is not needed: the header becomes compact. */
   isPlaying: boolean;
 };
 

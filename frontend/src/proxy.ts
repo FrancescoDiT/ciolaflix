@@ -13,7 +13,7 @@ export default function proxy(request: NextRequest) {
     development: process.env.NODE_ENV === "development",
   });
 
-  // Next.js legge il nonce dalla policy della richiesta e lo applica ai propri script.
+  // Next.js reads the nonce from the request's policy and applies it to its own scripts.
   const headers = new Headers(request.headers);
   headers.set("x-nonce", nonce);
   headers.set("Content-Security-Policy", policy);

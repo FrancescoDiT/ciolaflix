@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 
 type TrailerPlayerProps = { title: string; youtubeKey: string; backdropPath: string | null };
 
-/** YouTube si carica solo dopo il clic: prima di allora nessun dato lascia il sito. */
+/** YouTube loads only after the click: until then no data leaves the site. */
 export function TrailerPlayer({ title, youtubeKey, backdropPath }: TrailerPlayerProps) {
   const t = useTranslations("player");
   const locale = useLocale();

@@ -20,7 +20,7 @@ const add = "Aggiungi Matrix ai preferiti";
 const remove = "Togli Matrix dai preferiti";
 
 describe("MediaCard", () => {
-  it("con il tasto Tab si passa dal titolo, che è un link vero, alle azioni", async () => {
+  it("the Tab key moves from the title, which is a real link, to the actions", async () => {
     mockApi();
     const { user } = renderApp(<MediaCard media={matrix} />);
     await user.tab();
@@ -32,11 +32,11 @@ describe("MediaCard", () => {
     expect(screen.getByRole("button", { name: "Aggiungi Matrix alla lista da vedere" })).toHaveFocus();
   });
 
-  it("un ospite va al login e poi torna alla pagina", async () => {
+  it("a guest goes to the login page and then returns to the page", async () => {
     const server = mockApi();
     goTo("/it/search?q=matrix");
     const { user } = renderApp(<MediaCard media={matrix} />);
-    // Il clic arriva prima che la sessione sia nota.
+    // The click comes before the session is known.
     expect(server.sentTo("POST", "/auth/refresh")).toHaveLength(0);
     await user.click(screen.getByRole("button", { name: add }));
     await vi.waitFor(() => expect(navigation.router.push).toHaveBeenCalled());
@@ -44,14 +44,14 @@ describe("MediaCard", () => {
   });
 });
 
-describe("preferiti", () => {
+describe("favourites", () => {
   let server: ReturnType<typeof mockApi>;
   beforeEach(() => {
     server = mockApi({ signedIn: true });
   });
   const statusLoaded = () => vi.waitFor(() => expect(server.sentTo("GET", "/me/library/status")).toHaveLength(1));
 
-  it("il cuore si accende subito e il titolo viene salvato", async () => {
+  it("the heart lights up at once and the title is saved", async () => {
     const { user } = renderApp(<MediaCard media={matrix} />);
     await statusLoaded();
     await user.click(screen.getByRole("button", { name: add }));
@@ -61,7 +61,7 @@ describe("preferiti", () => {
     );
   });
 
-  it("se il salvataggio fallisce il cuore torna com'era e compare un avviso", async () => {
+  it("if saving fails the heart goes back and a notice appears", async () => {
     server.override(http.put("*/api/v1/me/favorites/:mediaType/:tmdbId", () => problem("INTERNAL")));
     const { user } = renderApp(<MediaCard media={matrix} />);
     await statusLoaded();
@@ -70,7 +70,7 @@ describe("preferiti", () => {
     expect(screen.getByRole("button", { name: add })).toBeInTheDocument();
   });
 
-  it("venti schede fanno una sola richiesta per i cuori", async () => {
+  it("twenty cards make a single request for the hearts", async () => {
     renderApp(Array.from({ length: 20 }, (_, index) => <MediaCard key={index} media={{ ...matrix, tmdbId: index + 1 }} />));
     await statusLoaded();
     expect(server.sentTo("GET", "/me")).toHaveLength(1);
@@ -79,46 +79,46 @@ describe("preferiti", () => {
 });
 
 describe("TmdbImage", () => {
-  it("senza percorso mostra il segnaposto, con un nome solo se serve", () => {
+  it("without a path it shows the placeholder, with a name only if needed", () => {
     renderApp(
       <>
         <TmdbImage path={null} kind="poster" sizes="1px" />
-        <TmdbImage path={null} kind="profile" sizes="1px" alt="Ada Esempio" />
+        <TmdbImage path={null} kind="profile" sizes="1px" alt="Ada Example" />
       </>,
     );
     expect(screen.getAllByTestId("image-placeholder")).toHaveLength(2);
     expect(screen.getAllByRole("img")).toHaveLength(1);
-    expect(screen.getByRole("img", { name: "Ada Esempio" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Ada Example" })).toBeInTheDocument();
   });
 
-  it("se il file non si carica mostra il segnaposto", () => {
-    renderApp(<TmdbImage path="/rotta.jpg" kind="poster" sizes="1px" alt="Matrix" />);
+  it("if the file does not load it shows the placeholder", () => {
+    renderApp(<TmdbImage path="/broken.jpg" kind="poster" sizes="1px" alt="Matrix" />);
     fireEvent.error(screen.getByRole("img", { name: "Matrix" }));
     expect(screen.getByTestId("image-placeholder")).toBeInTheDocument();
   });
 });
 
-it("i pulsanti di una riga dicono quale riga scorrono", async () => {
+it("a row's buttons say which row they scroll", async () => {
   const scrollBy = vi.fn();
   Element.prototype.scrollBy = scrollBy;
   const { user } = renderApp(
-    <MediaRow title="Film popolari" seeAllHref="/movies">
-      <p>Uno</p>
+    <MediaRow title="Popular movies" seeAllHref="/movies">
+      <p>One</p>
     </MediaRow>,
   );
-  const row = screen.getByRole("region", { name: "Film popolari" });
-  expect(within(row).getByRole("link", { name: "Vedi tutti: Film popolari" })).toHaveAttribute("href", "/it/movies");
-  await user.click(within(row).getByRole("button", { name: "Scorri avanti: Film popolari" }));
+  const row = screen.getByRole("region", { name: "Popular movies" });
+  expect(within(row).getByRole("link", { name: "Vedi tutti: Popular movies" })).toHaveAttribute("href", "/it/movies");
+  await user.click(within(row).getByRole("button", { name: "Scorri avanti: Popular movies" }));
   expect(scrollBy).toHaveBeenCalledTimes(1);
 });
 
-it("nella prima pagina si può solo andare avanti", () => {
+it("on the first page you can only go forward", () => {
   renderApp(<Pagination page={1} totalPages={3} hrefFor={(page) => `/movies?page=${page}`} />);
   expect(screen.getByRole("button", { name: "Pagina precedente" })).toBeDisabled();
   expect(screen.getByRole("link", { name: "Pagina successiva" })).toHaveAttribute("href", "/it/movies?page=2");
 });
 
-it("il voto si legge nella lingua della pagina e sparisce se non c'è", () => {
+it("the rating reads in the page's language and disappears if there is none", () => {
   const { container, rerender } = renderApp(<RatingBadge value={8.46} />);
   expect(container).toHaveTextContent("8,5");
   rerender(<RatingBadge value={0} />);

@@ -25,7 +25,7 @@ export function Player({ media, title, episode, source, backdropPath, closeHref,
   const t = useTranslations("player");
   const regionRef = useRef<HTMLElement>(null);
 
-  // Il player compare dopo un clic su un link: il focus va portato qui.
+  // The player appears after a click on a link: focus has to be brought here.
   useEffect(() => regionRef.current?.focus({ preventScroll: true }), []);
 
   const content = () => {

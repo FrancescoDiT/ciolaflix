@@ -1,4 +1,4 @@
-# Dalla radice del repository: docker build -f backend/Dockerfile -t ciolaflix-backend .
+# From the repository root: docker build -f backend/Dockerfile -t ciolaflix-backend .
 FROM maven:3.9-eclipse-temurin-25 AS build
 WORKDIR /src/backend
 COPY backend/pom.xml ./

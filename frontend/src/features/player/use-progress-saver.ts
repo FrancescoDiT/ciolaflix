@@ -13,8 +13,8 @@ const SAVE_EVERY_MS = 15_000;
 export type EpisodeRef = { seasonNumber: number; episodeNumber: number };
 
 /**
- * Salva la posizione ogni 15 secondi, in pausa, quando la pagina si nasconde e quando il player si chiude. Restituisce
- * la funzione da chiamare in pausa. Per un ospite non fa nulla.
+ * Saves the position every 15 seconds, on pause, when the page is hidden and when the player closes. Returns the function
+ * to call on pause. Does nothing for a guest.
  */
 export function useProgressSaver(
   videoRef: RefObject<HTMLVideoElement | null>,
@@ -33,7 +33,7 @@ export function useProgressSaver(
     const video = videoRef.current;
     if (!isUser || !video || !Number.isFinite(video.duration) || video.duration < 1) return;
     const positionSeconds = Math.floor(video.currentTime);
-    // Zero significa che la visione non è iniziata: salvarlo cancellerebbe un avanzamento valido.
+    // Zero means viewing has not started: saving it would wipe out valid progress.
     if (positionSeconds === 0 || positionSeconds === lastSaved.current) return;
     lastSaved.current = positionSeconds;
     const durationSeconds = Math.floor(video.duration);
@@ -48,13 +48,13 @@ export function useProgressSaver(
     });
     saveProgress(target, { positionSeconds, durationSeconds, seasonNumber, episodeNumber })
       .then(() => queryClient.invalidateQueries({ queryKey: queryKeys.progressLists }))
-      // Un salvataggio perso non deve interrompere la visione: il prossimo riprova.
+      // A lost save must not interrupt viewing: the next one tries again.
       .catch(() => {
         lastSaved.current = null;
       });
   }, [videoRef, isUser, queryClient, mediaType, tmdbId, seasonNumber, episodeNumber]);
 
-  // La pulizia di un layout effect avviene quando il video è ancora collegato: qui la posizione si legge ancora.
+  // A layout effect is cleaned up while the video is still attached: the position can still be read here.
   useLayoutEffect(() => save, [save]);
 
   useEffect(() => {
@@ -65,7 +65,7 @@ export function useProgressSaver(
 
   useEffect(() => {
     if (!isUser) return undefined;
-    // Alla chiusura della pagina non c'è tempo per chiedere il token: deve essere già presente.
+    // When the page closes there is no time to request the token: it must already be there.
     ensureCsrfToken().catch(() => undefined);
     const onHide = () => {
       if (document.visibilityState === "hidden") save();

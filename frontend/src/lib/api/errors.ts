@@ -1,6 +1,6 @@
 import type { ErrorCode, FieldError, Problem } from "./types";
 
-/** Codici del contratto più quelli che nascono nel client, quando la risposta non arriva o non è leggibile. */
+/** Codes from the contract plus those that arise in the client, when the response does not arrive or cannot be read. */
 export type AppErrorCode = ErrorCode | "NETWORK";
 
 export class ApiError extends Error {
@@ -41,7 +41,7 @@ function toApiError(response: Response, body: unknown): ApiError {
 
 type FetchResult<T> = { data?: T; error?: unknown; response: Response };
 
-/** Trasforma il risultato di openapi-fetch in un valore oppure in un {@link ApiError}. */
+/** Turns the openapi-fetch result into a value or an {@link ApiError}. */
 export async function unwrap<T>(request: Promise<FetchResult<T>>): Promise<T> {
   let result: FetchResult<T>;
   try {

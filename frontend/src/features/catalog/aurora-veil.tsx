@@ -9,8 +9,8 @@ const Aurora = dynamic(() => import("@/components/react-bits/aurora"), { ssr: fa
 const WIDE_SCREEN = "(min-width: 48rem)";
 
 /**
- * Carica l'effetto solo quando la pagina è già pronta: non deve ritardare contenuti e interazione. Sui telefoni resta
- * una sfumatura ferma, che non consuma processore né batteria.
+ * Loads the effect only once the page is ready: it must not delay content or interaction. On phones it stays a still
+ * gradient, which uses neither processor nor battery.
  */
 export function AuroraVeil({ className }: { className?: string }) {
   const [ready, setReady] = useState(false);

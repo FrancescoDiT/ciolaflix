@@ -6,7 +6,7 @@ import { renderApp } from "@/test/render";
 import { Navbar } from "./navbar";
 
 describe("Navbar", () => {
-  it("a un ospite offre l'accesso, con il ritorno alla pagina", async () => {
+  it("offers a guest the login, with a return to the page", async () => {
     mockApi();
     goTo("/it/movies/603");
     renderApp(<Navbar />);
@@ -14,7 +14,7 @@ describe("Navbar", () => {
     expect(screen.getByRole("link", { name: "Film" })).toHaveAttribute("aria-current", "page");
   });
 
-  it("a un utente mostra il menu dell'account, usabile da tastiera", async () => {
+  it("shows a user the account menu, usable by keyboard", async () => {
     mockApi({ signedIn: true });
     const { user } = renderApp(<Navbar />);
     const trigger = await screen.findByRole("button", { name: "DU, account di Demo" });
@@ -25,7 +25,7 @@ describe("Navbar", () => {
     await waitFor(() => expect(trigger).toHaveFocus());
   });
 
-  it("il cambio di lingua conserva la pagina e la ricerca", async () => {
+  it("changing language keeps the page and the search", async () => {
     mockApi();
     goTo("/it/search?q=matrix");
     const { user } = renderApp(<Navbar />);
@@ -34,7 +34,7 @@ describe("Navbar", () => {
     expect(document.cookie).toContain("NEXT_LOCALE=en");
   });
 
-  it("per un utente il cambio di lingua si salva nel profilo", async () => {
+  it("for a user the language change is saved in the profile", async () => {
     const server = mockApi({ signedIn: true });
     const { user } = renderApp(<Navbar />);
     await screen.findByRole("button", { name: "DU, account di Demo" });
@@ -42,7 +42,7 @@ describe("Navbar", () => {
     await waitFor(() => expect(server.state.accounts[0]?.profile.preferredLocale).toBe("en"));
   });
 
-  it("il tema passa da scuro a chiaro e viceversa", async () => {
+  it("the theme goes from dark to light and back", async () => {
     mockApi();
     const { user } = renderApp(<Navbar />);
     expect(document.documentElement).toHaveClass("dark");
@@ -52,7 +52,7 @@ describe("Navbar", () => {
     expect(document.documentElement).toHaveClass("dark");
   });
 
-  it("il menu mobile si apre da tastiera e alla chiusura restituisce il focus", async () => {
+  it("the mobile menu opens by keyboard and gives focus back on close", async () => {
     mockApi();
     const { user } = renderApp(<Navbar />);
     const trigger = screen.getByRole("button", { name: "Apri il menu" });
@@ -65,7 +65,7 @@ describe("Navbar", () => {
     await waitFor(() => expect(trigger).toHaveFocus());
   });
 
-  it("il tasto / porta alla ricerca e Invio la avvia", async () => {
+  it("the / key leads to the search and Enter starts it", async () => {
     mockApi();
     const { user } = renderApp(<Navbar />);
     await user.keyboard("/");

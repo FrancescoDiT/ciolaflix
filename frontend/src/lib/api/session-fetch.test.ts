@@ -15,8 +15,8 @@ beforeEach(() => {
   server = mockApi({ signedIn: true });
 });
 
-describe("rinnovo della sessione", () => {
-  it("dieci richieste con 401 producono un solo refresh e poi riescono", async () => {
+describe("session renewal", () => {
+  it("ten requests with a 401 produce a single refresh and then succeed", async () => {
     server.state.access.clear();
     const results = await Promise.all(Array.from({ length: 10 }, () => unwrap(api.GET("/me"))));
     expect(results.every((user) => user.email === "demo@example.com")).toBe(true);
@@ -24,7 +24,7 @@ describe("rinnovo della sessione", () => {
     expect(server.sentTo("GET", "/me")).toHaveLength(20);
   });
 
-  it("se il refresh è rifiutato avvisa una volta e restituisce l'errore originale", async () => {
+  it("if the refresh is refused it notifies once and returns the original error", async () => {
     server.state.access.clear();
     server.state.refresh.clear();
     const lost = vi.fn();
@@ -35,7 +35,7 @@ describe("rinnovo della sessione", () => {
     expect(lost).toHaveBeenCalledTimes(1);
   });
 
-  it("un guasto durante il refresh non vale come disconnessione", async () => {
+  it("a failure during the refresh does not count as a logout", async () => {
     server.state.access.clear();
     server.override(http.post("*/api/v1/auth/refresh", () => problem("INTERNAL")));
     const lost = vi.fn();
@@ -45,15 +45,15 @@ describe("rinnovo della sessione", () => {
     expect(lost).not.toHaveBeenCalled();
   });
 
-  it("credenziali errate non provocano un refresh", async () => {
-    const login = api.POST("/auth/login", { body: { email: "x@example.com", password: "sbagliata" }, params: csrf });
+  it("wrong credentials do not trigger a refresh", async () => {
+    const login = api.POST("/auth/login", { body: { email: "x@example.com", password: "wrong-password" }, params: csrf });
     await expect(unwrap(login)).rejects.toMatchObject({ code: "BAD_CREDENTIALS" });
     expect(server.sentTo("POST", "/auth/refresh")).toHaveLength(0);
   });
 });
 
 describe("CSRF", () => {
-  it("le scritture mandano l'header uguale al cookie, le letture no", async () => {
+  it("writes send the header equal to the cookie, reads do not", async () => {
     await addFavorite();
     await unwrap(api.GET("/me"));
     const token = server.sentTo("PUT", "/me/favorites/movie/603")[0]?.headers.get("X-XSRF-TOKEN");
@@ -62,17 +62,17 @@ describe("CSRF", () => {
     expect(server.sentTo("GET", "/me")[0]?.headers.has("X-XSRF-TOKEN")).toBe(false);
   });
 
-  it("scritture contemporanee chiedono il token una volta sola", async () => {
+  it("simultaneous writes request the token only once", async () => {
     await Promise.all([addFavorite(), addFavorite(), addFavorite()]);
     expect(server.sentTo("GET", "/auth/csrf")).toHaveLength(1);
   });
 
-  it("con un token rifiutato ne chiede uno nuovo e riprova una volta", async () => {
-    document.cookie = "XSRF-TOKEN=vecchio; Path=/";
+  it("with a refused token it requests a new one and tries again once", async () => {
+    document.cookie = "XSRF-TOKEN=old; Path=/";
     let rejected = 0;
     server.override(
       http.put("*/api/v1/me/favorites/:mediaType/:tmdbId", ({ request }) => {
-        if (request.headers.get("X-XSRF-TOKEN") !== "vecchio") return undefined;
+        if (request.headers.get("X-XSRF-TOKEN") !== "old") return undefined;
         rejected += 1;
         return problem("CSRF_INVALID");
       }),
@@ -82,7 +82,7 @@ describe("CSRF", () => {
   });
 });
 
-it("una rete assente diventa un errore NETWORK", async () => {
+it("a missing network becomes a NETWORK error", async () => {
   vi.stubGlobal("fetch", () => Promise.reject(new TypeError("offline")));
   await expect(unwrap(api.GET("/me"))).rejects.toMatchObject({ code: "NETWORK" });
 });

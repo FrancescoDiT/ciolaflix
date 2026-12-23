@@ -1,4 +1,4 @@
-# Solo il database, per lo sviluppo: docker compose -f backend/compose.dev.yaml up -d --wait
+# Only the database, for development: docker compose -f backend/compose.dev.yaml up -d --wait
 name: ciolaflix-dev
 services:
   mariadb:

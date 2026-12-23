@@ -10,8 +10,8 @@ import type { UserProfile } from "./types";
 const ACCESS_COOKIE = "ciolaflix_access";
 
 /**
- * Ruolo di chi chiede la pagina, letto dal backend. null quando non si può sapere: ospite, oppure sessione da rinnovare,
- * cosa che può fare solo il browser perché il cookie di refresh non arriva alle pagine. Il risultato non va mai in cache.
+ * Role of whoever requests the page, read from the backend. null when it cannot be known: a guest, or a session to renew,
+ * which only the browser can do because the refresh cookie does not reach pages. The result is never cached.
  */
 export async function getSessionRole(): Promise<UserProfile["role"] | null> {
   const token = (await cookies()).get(ACCESS_COOKIE)?.value;

@@ -8,8 +8,8 @@ import org.springframework.stereotype.Component;
 import xyz.fdt.ciolaflix.api.model.UserRole;
 
 /**
- * Crea il primo amministratore. Avviene prima che il server accetti richieste, così nessuno può registrarsi per primo
- * con quell'email.
+ * Creates the first administrator. This happens before the server accepts requests, so nobody can sign up first with
+ * that email.
  */
 @Component
 class AdminBootstrap implements SmartInitializingSingleton {

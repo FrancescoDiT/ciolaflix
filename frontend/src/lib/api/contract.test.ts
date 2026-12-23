@@ -4,17 +4,17 @@ import type { MediaSummary } from "./types";
 
 type Api = typeof api;
 
-// Il controllo è nella compilazione: se uno di questi errori sparisse, `npm run typecheck` fallirebbe.
+// The check is in the compilation: if one of these errors disappeared, `npm run typecheck` would fail.
 export function doesNotCompile(client: Api, media: MediaSummary) {
-  // @ts-expect-error il campo non esiste nel contratto
-  void media.titolo;
-  // @ts-expect-error il percorso non esiste nel contratto
-  void client.GET("/catalog/inesistente");
-  // @ts-expect-error manca il parametro obbligatorio q
+  // @ts-expect-error the field does not exist in the contract
+  void media.missing;
+  // @ts-expect-error the path does not exist in the contract
+  void client.GET("/catalog/missing");
+  // @ts-expect-error the required parameter q is missing
   void client.GET("/catalog/search", { params: { query: { locale: "it" } } });
 }
 
-it("i tipi vengono dal contratto", () => {
+it("types come from the contract", () => {
   expectTypeOf<MediaSummary["title"]>().toEqualTypeOf<string>();
   expectTypeOf<MediaSummary["posterPath"]>().toEqualTypeOf<string | null>();
 });

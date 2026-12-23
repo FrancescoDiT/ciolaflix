@@ -1,6 +1,6 @@
 import { dropSession, expect, openMenuOnMobile, signInAsAdmin, signUp, test } from "./fixtures";
 
-test("ricerca, scheda e cambio lingua restando sul titolo", async ({ page }) => {
+test("search, title page and language change while staying on the title", async ({ page }) => {
   await page.goto("/it");
   await openMenuOnMobile(page);
   await page.getByRole("searchbox").first().fill("cavaliere");
@@ -13,20 +13,20 @@ test("ricerca, scheda e cambio lingua restando sul titolo", async ({ page }) => 
   await expect(page).toHaveURL(/\/en\/movies\/155$/);
   await expect(page.getByRole("heading", { level: 1, name: "The Dark Knight" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  // Da qui in poi la scelta vale più della lingua del browser.
+  // From here on the choice outweighs the browser language.
   await page.goto("/");
   await expect(page).toHaveURL("/en");
 });
 
-test.describe("con il browser in inglese", () => {
+test.describe("with the browser in English", () => {
   test.use({ locale: "en-GB" });
-  test("la prima visita si apre in inglese", async ({ page }) => {
+  test("the first visit opens in English", async ({ page }) => {
     await page.goto("/movies");
     await expect(page).toHaveURL("/en/movies");
   });
 });
 
-test("un ospite salva un preferito: accede, torna al titolo e lo ritrova", async ({ page }) => {
+test("a guest saves a favourite: logs in, returns to the title and finds it again", async ({ page }) => {
   const account = await signUp(page);
   await dropSession(page);
   await page.goto("/it/movies/603");
@@ -43,7 +43,7 @@ test("un ospite salva un preferito: accede, torna al titolo e lo ritrova", async
   await expect(page.locator("main").getByRole("link", { name: "Matrix" })).toBeVisible();
 });
 
-test("guarda, chiude e riprende dallo stesso punto", async ({ page }) => {
+test("watches, closes and resumes from the same point", async ({ page }) => {
   await signUp(page, "/tv/1396?season=1&episode=1");
   await page.getByRole("button", { name: "Riproduci" }).click();
   await expect(page.getByRole("button", { name: "Pausa" })).toBeVisible();
@@ -61,7 +61,7 @@ test("guarda, chiude e riprende dallo stesso punto", async ({ page }) => {
   await page.waitForFunction(() => (document.querySelector("video")?.currentTime ?? 0) >= 10);
 });
 
-test("la lingua scelta nelle impostazioni si ritrova al nuovo accesso", async ({ page }) => {
+test("the language chosen in the settings is there again at the next login", async ({ page }) => {
   const account = await signUp(page, "/settings");
   await page.getByRole("combobox", { name: "Lingua" }).click();
   await page.getByRole("option", { name: "English" }).click();
@@ -76,7 +76,7 @@ test("la lingua scelta nelle impostazioni si ritrova al nuovo accesso", async ({
   await expect(page).toHaveURL("/en");
 });
 
-test("l'uscita chiude la sessione e protegge il profilo", async ({ page }) => {
+test("logging out closes the session and protects the profile", async ({ page }) => {
   await signUp(page);
   await openMenuOnMobile(page);
   await page.getByRole("button", { name: /account di Ada/ }).click();
@@ -87,7 +87,7 @@ test("l'uscita chiude la sessione e protegge il profilo", async ({ page }) => {
   await expect(page).toHaveURL("/it/login?next=%2Fprofile");
 });
 
-test("solo un amministratore vede l'elenco degli utenti", async ({ page }) => {
+test("only an administrator sees the user list", async ({ page }) => {
   await signUp(page, "/admin/users");
   await expect(page.getByText("Accesso riservato")).toBeVisible();
   const direct = await page.request.get("/api/v1/admin/users");
@@ -98,7 +98,7 @@ test("solo un amministratore vede l'elenco degli utenti", async ({ page }) => {
   await expect(page.getByRole("table")).toContainText("@example.com");
 });
 
-test("tutto il percorso funziona da tastiera", async ({ page, isMobile }) => {
+test("the whole journey works by keyboard", async ({ page, isMobile }) => {
   await page.goto("/it/movies");
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Vai al contenuto" })).toBeFocused();
@@ -113,21 +113,21 @@ test("tutto il percorso funziona da tastiera", async ({ page, isMobile }) => {
   await expect(trigger).toBeFocused();
 });
 
-test("la pagina interna dei componenti non esiste in produzione", async ({ page }) => {
+test("the internal component page does not exist in production", async ({ page }) => {
   expect((await page.goto("/it/dev/ui"))?.status()).toBe(404);
 });
 
 for (const path of ["/profile", "/settings", "/admin/users"]) {
-  test(`dopo l'accesso ${path} si apre dall'inizio`, async ({ page }) => {
+  test(`after login ${path} opens at the top`, async ({ page }) => {
     await signInAsAdmin(page, path);
     await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
-    // Uno scorrimento animato finirebbe dopo la comparsa del titolo.
+    // An animated scroll would end after the heading appears.
     await page.waitForTimeout(700);
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
   });
 }
 
-test("dal menu si arriva all'inizio di un'altra pagina", async ({ page }) => {
+test("the menu leads to the top of another page", async ({ page }) => {
   await page.goto("/it");
   await page.evaluate(() => window.scrollTo(0, 900));
   await openMenuOnMobile(page);

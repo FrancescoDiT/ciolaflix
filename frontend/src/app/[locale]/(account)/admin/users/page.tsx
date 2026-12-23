@@ -8,7 +8,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("admin"))("title") };
 }
 
-/** Chi ha una sessione senza il ruolo giusto viene fermato qui. Gli altri casi li risolve AdminOnly nel browser. */
+/** Anyone with a session but without the right role is stopped here. AdminOnly handles the other cases in the browser. */
 export default async function UsersPage() {
   if ((await getSessionRole()) === "user") return <Forbidden />;
   return <UsersView />;

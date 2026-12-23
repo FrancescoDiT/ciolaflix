@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useRouter } from "@/i18n/navigation";
 import { EmptyState } from "./empty-state";
 
-/** Errore di una parte della pagina. Il resto continua a funzionare. */
+/** Error in one part of the page. The rest keeps working. */
 export function ErrorState({ title, onRetry, className }: { title?: string; onRetry: () => void; className?: string }) {
   const t = useTranslations();
   return (
@@ -28,7 +28,7 @@ export function ErrorState({ title, onRetry, className }: { title?: string; onRe
   );
 }
 
-/** Errore di una sezione prodotta dal server: "riprova" chiede di nuovo la pagina al server. */
+/** Error in a section produced by the server: "try again" requests the page from the server again. */
 export function ServerErrorState({ className }: { className?: string }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();

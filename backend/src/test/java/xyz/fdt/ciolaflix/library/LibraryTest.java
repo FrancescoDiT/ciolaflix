@@ -37,8 +37,8 @@ class LibraryTest extends IntegrationTest {
     @BeforeEach
     void signUp() throws Exception {
         ada = new ApiClient(mvc).signedUp("ada@example.com");
-        TmdbStub.title("movie", 550, "Film");
-        TmdbStub.title("tv", 550, "Serie");
+        TmdbStub.title("movie", 550, "Movie");
+        TmdbStub.title("tv", 550, "Show");
     }
 
     @ParameterizedTest
@@ -49,7 +49,7 @@ class LibraryTest extends IntegrationTest {
         }
         ada.put("/me/" + list + "/tv/550", null).andExpect(status().isNoContent());
         ada.get("/me/" + list + "?locale=en").andExpect(status().isOk())
-                .andExpect(jsonPath("$.items[*].title", contains("Serie", "Film")))
+                .andExpect(jsonPath("$.items[*].title", contains("Show", "Movie")))
                 .andExpect(jsonPath("$.totalItems").value(2))
                 .andExpect(jsonPath("$.totalPages").value(1));
 
@@ -100,13 +100,13 @@ class LibraryTest extends IntegrationTest {
     @Test
     void listsHaveTwentyItemsPerPageAndAFixedNumberOfQueries() throws Exception {
         for (int id = 1; id <= 21; id++) {
-            TmdbStub.title("movie", id, "Film " + id);
+            TmdbStub.title("movie", id, "Movie " + id);
             ada.put("/me/favorites/movie/" + id, null).andExpect(status().isNoContent());
             ada.put("/me/progress/movie/" + id, "{\"positionSeconds\":1,\"durationSeconds\":100}")
                     .andExpect(status().isNoContent());
         }
         ada.get("/me/favorites?page=2").andExpect(jsonPath("$.items", hasSize(1)))
-                .andExpect(jsonPath("$.items[0].title").value("Film 1"))
+                .andExpect(jsonPath("$.items[0].title").value("Movie 1"))
                 .andExpect(jsonPath("$.totalPages").value(2));
         ada.get("/me/favorites?page=3").andExpect(status().isOk()).andExpect(jsonPath("$.items", hasSize(0)));
 
@@ -149,10 +149,10 @@ class LibraryTest extends IntegrationTest {
                 .andExpect(jsonPath("$.seasonNumber").value(0))
                 .andExpect(jsonPath("$.episodeNumber").value(2));
         ada.get("/me/progress/movie/550").andExpect(jsonPath("$.seasonNumber").value(nullValue()));
-        ada.get("/me/progress").andExpect(jsonPath("$.items[*].media.title", contains("Serie", "Film")));
+        ada.get("/me/progress").andExpect(jsonPath("$.items[*].media.title", contains("Show", "Movie")));
 
         ada.delete("/me/progress/tv/550").andExpect(status().isNoContent());
-        ada.get("/me/progress").andExpect(jsonPath("$.items[*].media.title", contains("Film")));
+        ada.get("/me/progress").andExpect(jsonPath("$.items[*].media.title", contains("Movie")));
     }
 
     @Test

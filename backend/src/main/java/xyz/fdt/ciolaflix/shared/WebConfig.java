@@ -18,7 +18,7 @@ class WebConfig implements WebMvcConfigurer {
     static final String API_PREFIX = "/api/v1";
     private static final String API_PACKAGE = "xyz.fdt.ciolaflix.api";
 
-    /** Prefisso solo per i controller che implementano un'interfaccia generata dal contratto. */
+    /** Prefix only for controllers that implement an interface generated from the contract. */
     @Override
     public void configurePathMatch(PathMatchConfigurer configurer) {
         configurer.addPathPrefix(API_PREFIX, HandlerTypePredicate.forAnnotation(RestController.class)
@@ -26,7 +26,7 @@ class WebConfig implements WebMvcConfigurer {
                         .anyMatch(api -> api.getPackageName().equals(API_PACKAGE))));
     }
 
-    /** Il generatore non registra i converter: senza, Spring cercherebbe la costante "movie". */
+    /** The generator does not register the converters: without them, Spring would look for the constant "movie". */
     @Override
     public void addFormatters(FormatterRegistry registry) {
         registry.addConverter(String.class, MediaType.class, (Converter<String, MediaType>) MediaType::fromValue);

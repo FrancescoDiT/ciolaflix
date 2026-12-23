@@ -9,8 +9,8 @@ import { useSession } from "@/features/session/use-session";
 import { useRouter } from "@/i18n/navigation";
 
 /**
- * Pagine di accesso. Quando c'è una sessione, appena aperta o già esistente, porta alla pagina richiesta nella lingua
- * del profilo, salvo una scelta fatta a mano in questa visita.
+ * Login pages. When there is a session, just opened or already there, it leads to the requested page in the profile's
+ * language, unless one was chosen by hand during this visit.
  */
 export function GuestOnly({ children }: { children: ReactNode }) {
   const session = useSession();

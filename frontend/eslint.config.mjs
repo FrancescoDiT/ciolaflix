@@ -13,8 +13,8 @@ const config = [
         "error",
         {
           paths: [
-            { name: "next/link", message: "Usare Link da @/i18n/navigation: mantiene la lingua." },
-            { name: "next/navigation", importNames: ["useRouter", "usePathname", "redirect"], message: "Usare @/i18n/navigation." },
+            { name: "next/link", message: "Use Link from @/i18n/navigation: it keeps the language." },
+            { name: "next/navigation", importNames: ["useRouter", "usePathname", "redirect"], message: "Use @/i18n/navigation." },
           ],
         },
       ],

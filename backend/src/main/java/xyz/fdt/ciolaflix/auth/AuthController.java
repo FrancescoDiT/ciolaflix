@@ -45,7 +45,7 @@ class AuthController implements AuthApi {
 
     @Override
     public ResponseEntity<Void> getCsrf() {
-        // Leggere il token fa scrivere il cookie
+        // Reading the token causes the cookie to be written
         ((CsrfToken) request.getAttribute(CsrfToken.class.getName())).getToken();
         return ResponseEntity.noContent().build();
     }
@@ -99,7 +99,7 @@ class AuthController implements AuthApi {
         return headers;
     }
 
-    /** Senza durata è un cookie di sessione, che il browser elimina alla chiusura. */
+    /** Without a lifetime it is a session cookie, which the browser deletes on closing. */
     private String cookie(String name, String value, String path, Duration maxAge) {
         ResponseCookie.ResponseCookieBuilder cookie = ResponseCookie.from(name, value).path(path).httpOnly(true)
                 .secure(secureCookies).sameSite("Lax");

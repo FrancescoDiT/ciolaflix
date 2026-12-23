@@ -18,7 +18,7 @@ import xyz.fdt.ciolaflix.api.model.MediaType;
 import xyz.fdt.ciolaflix.api.model.PlaybackSource;
 import xyz.fdt.ciolaflix.api.model.PlaybackSource.KindEnum;
 
-/** File che il gestore ha il diritto di distribuire, elencati in un manifest. Un manifest errato blocca l'avvio. */
+/** Files the operator has the right to distribute, listed in a manifest. An invalid manifest stops the startup. */
 @Component
 @Order(1)
 class AuthorizedLibrary implements PlaybackProvider {

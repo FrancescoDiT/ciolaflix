@@ -23,7 +23,7 @@ const HLS: PlaybackSource = { kind: "hls", url: "https://media.example.com/a.m3u
 const TRAILER: PlaybackSource = { kind: "youtube_trailer", url: null, youtubeKey: "abc123" };
 const NONE: PlaybackSource = { kind: "none", url: null, youtubeKey: null };
 
-/** jsdom non riproduce video: qui bastano posizione, durata ed eventi. */
+/** jsdom does not play video: position, duration and events are enough here. */
 beforeEach(() => {
   const media = HTMLMediaElement.prototype;
   Object.defineProperty(media, "duration", { configurable: true, get: () => 100 });
@@ -51,7 +51,7 @@ function show(source: PlaybackSource, { tmdbId = 603, episode = null as EpisodeR
   const view = renderApp(
     <Player
       media={{ mediaType: tv ? "tv" : "movie", tmdbId }}
-      title="Prova"
+      title="Sample"
       episode={episode}
       source={source}
       backdropPath={null}
@@ -67,8 +67,8 @@ function show(source: PlaybackSource, { tmdbId = 603, episode = null as EpisodeR
   return { ...view, video, watchTo };
 }
 
-describe("sorgenti", () => {
-  it("un file si riproduce con il player del sito", async () => {
+describe("sources", () => {
+  it("a file plays in the site's player", async () => {
     mockApi();
     const { user, video } = show(FILE);
     expect(video()).toHaveAttribute("src", FILE.url);
@@ -76,7 +76,7 @@ describe("sorgenti", () => {
     expect(screen.getByRole("button", { name: "Pausa" })).toBeInTheDocument();
   });
 
-  it("HLS usa hls.js dove il browser non lo legge, e lo chiude all'uscita", async () => {
+  it("HLS uses hls.js where the browser cannot read it, and closes it on exit", async () => {
     mockApi();
     const { unmount } = show(HLS);
     await waitFor(() => expect(hls.loadSource).toHaveBeenCalledWith(HLS.url));
@@ -84,27 +84,27 @@ describe("sorgenti", () => {
     expect(hls.destroy).toHaveBeenCalled();
   });
 
-  it("il trailer carica YouTube solo dopo il clic, senza cookie, e lo dichiara", async () => {
+  it("the trailer loads YouTube only after the click, without cookies, and says so", async () => {
     const server = mockApi({ signedIn: true });
     const { user, container } = show(TRAILER);
     expect(container.querySelector("iframe")).toBeNull();
     expect(screen.getByText("Questo è il trailer ufficiale, non il titolo completo.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Riproduci il trailer" }));
-    expect(screen.getByTitle("Trailer di Prova")).toHaveAttribute(
+    expect(screen.getByTitle("Trailer di Sample")).toHaveAttribute(
       "src",
       expect.stringMatching(/^https:\/\/www\.youtube-nocookie\.com\/embed\/abc123\?/),
     );
     expect(server.sent.filter(({ method }) => method === "PUT")).toEqual([]);
   });
 
-  it("senza sorgente lo dice", () => {
+  it("says so when there is no source", () => {
     mockApi();
     const { container } = show(NONE);
     expect(screen.getByText("Per questo titolo non c'è ancora un video da riprodurre.")).toBeInTheDocument();
     expect(container.querySelector("video, iframe")).toBeNull();
   });
 
-  it("un video che non si carica si può riprovare", async () => {
+  it("a video that does not load can be tried again", async () => {
     mockApi();
     const { user, video } = show(FILE);
     fireEvent.error(video());
@@ -113,15 +113,15 @@ describe("sorgenti", () => {
   });
 });
 
-describe("avanzamento", () => {
-  it("propone di riprendere dalla posizione salvata", async () => {
+describe("progress", () => {
+  it("offers to resume from the saved position", async () => {
     mockApi({ signedIn: true });
     const { user, video } = show(FILE, { tmdbId: 27205 });
     await user.click(await screen.findByRole("button", { name: "Riprendi da 0:12" }));
     expect(video().currentTime).toBe(12);
   });
 
-  it("di una serie riprende solo l'episodio salvato", async () => {
+  it("for a TV show it resumes only the saved episode", async () => {
     mockApi({ signedIn: true });
     const { unmount } = show(FILE, { tmdbId: 1396, tv: true, episode: { seasonNumber: 1, episodeNumber: 2 } });
     expect(await screen.findByRole("button", { name: "Riprendi da 0:09" })).toBeInTheDocument();
@@ -133,7 +133,7 @@ describe("avanzamento", () => {
   const startWatching = async (view: ReturnType<typeof show>) =>
     view.user.click(await screen.findByRole("button", { name: "Riproduci" }));
 
-  it("salva alla chiusura della pagina con una richiesta che le sopravvive", async () => {
+  it("saves when the page closes with a request that outlives it", async () => {
     const server = mockApi({ signedIn: true });
     const view = show(FILE);
     await startWatching(view);
@@ -145,7 +145,7 @@ describe("avanzamento", () => {
     expect(request?.keepalive).toBe(true);
   });
 
-  it("salva quando si chiude il player", async () => {
+  it("saves when the player closes", async () => {
     const server = mockApi({ signedIn: true });
     const view = show(FILE, { tmdbId: 1396, tv: true, episode: { seasonNumber: 1, episodeNumber: 1 } });
     await startWatching(view);
@@ -157,7 +157,7 @@ describe("avanzamento", () => {
     });
   });
 
-  it("salva in pausa, e non ripete una posizione già salvata", async () => {
+  it("saves on pause, and does not repeat a position already saved", async () => {
     const server = mockApi({ signedIn: true });
     const view = show(FILE);
     await startWatching(view);
@@ -167,7 +167,7 @@ describe("avanzamento", () => {
     await waitFor(() => expect(server.sentTo("PUT", "/me/progress/movie/603")).toHaveLength(1));
   });
 
-  it("salva ogni 15 secondi di visione", async () => {
+  it("saves every 15 seconds of viewing", async () => {
     const server = mockApi({ signedIn: true });
     const view = show(FILE);
     const play = await screen.findByRole("button", { name: "Riproduci" });
@@ -178,7 +178,7 @@ describe("avanzamento", () => {
     expect(server.sentTo("PUT", "/me/progress/movie/603")).toHaveLength(1);
   });
 
-  it("per un ospite non salva nulla", async () => {
+  it("saves nothing for a guest", async () => {
     const server = mockApi();
     const view = show(FILE);
     await startWatching(view);
@@ -189,7 +189,7 @@ describe("avanzamento", () => {
   });
 });
 
-it("i tasti comandano il player", async () => {
+it("keys control the player", async () => {
   mockApi();
   const { user, video, watchTo } = show(FILE);
   await user.click(await screen.findByRole("button", { name: "Riproduci" }));
@@ -204,7 +204,7 @@ it("i tasti comandano il player", async () => {
   expect(screen.getByRole("button", { name: "Riproduci" })).toBeInTheDocument();
 });
 
-it("alla fine di un episodio propone il successivo", async () => {
+it("at the end of an episode it offers the next one", async () => {
   mockApi();
   const { user, video } = show(FILE, { tmdbId: 1396, tv: true, episode: { seasonNumber: 1, episodeNumber: 2 } });
   await user.click(await screen.findByRole("button", { name: "Riproduci" }));
@@ -212,7 +212,7 @@ it("alla fine di un episodio propone il successivo", async () => {
   expect(screen.getByRole("link", { name: "Guarda S1 E3" })).toHaveAttribute("href", "/it/tv/1396?season=1&episode=3");
 });
 
-it("non ascolta messaggi da altre finestre", async () => {
+it("does not listen to messages from other windows", async () => {
   mockApi();
   const listen = vi.spyOn(window, "addEventListener");
   const { user } = show(TRAILER);

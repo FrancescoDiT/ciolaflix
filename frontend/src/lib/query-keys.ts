@@ -2,7 +2,7 @@ import type { AppLocale, MediaKey } from "./api/types";
 
 export type SavedList = "favorites" | "watchlist";
 
-/** Tutti i dati personali stanno sotto "me": alla chiusura della sessione si eliminano con una sola chiamata. */
+/** All personal data is under "me": when the session closes, a single call removes it. */
 export const queryKeys = {
   session: ["session"] as const,
   me: ["me"] as const,

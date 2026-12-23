@@ -3,7 +3,7 @@ package xyz.fdt.ciolaflix.support;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.testcontainers.mariadb.MariaDBContainer;
 
-/** Database dei test: quello indicato da TEST_DB_URL (runner CI), altrimenti un container condiviso. */
+/** Test database: the one in TEST_DB_URL (CI runner), otherwise a shared container. */
 public final class TestDatabase {
 
     private static MariaDBContainer container;
