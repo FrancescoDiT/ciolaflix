@@ -1,7 +1,33 @@
 "use client";
 
 import { useEffect, useEffectEvent, type RefObject } from "react";
+import { streamingOrigin } from "@/lib/csp";
 import { isPlayerMessage, type PlayerEvent } from "./player-message";
+
+type OriginApi = { from(value: unknown): { isSameOrigin(other: unknown): boolean } };
+
+/** Strict same-origin check using the Origin API when available, with URL fallback rejecting opaque "null" origins. */
+function isTrustedOrigin(event: MessageEvent<unknown>, expectedOrigin: string): boolean {
+  try {
+    if ("Origin" in globalThis) {
+      const { Origin } = globalThis as typeof globalThis & { Origin: OriginApi };
+      const trusted = Origin.from(expectedOrigin);
+      let sender: { isSameOrigin(other: unknown): boolean };
+      try {
+        sender = Origin.from(event);
+      } catch {
+        // Synthetic MessageEvent instances created in tests lack an internal browser origin.
+        sender = Origin.from(event.origin);
+      }
+      return sender.isSameOrigin(trusted);
+    }
+    const candidate = new URL(event.origin);
+    const trusted = new URL(expectedOrigin);
+    return candidate.origin !== "null" && candidate.origin === trusted.origin;
+  } catch {
+    return false;
+  }
+}
 
 /** Listens to the player page in the frame. Messages from anywhere else, or in another form, are ignored. */
 export function usePlayerMessages(
@@ -11,11 +37,12 @@ export function usePlayerMessages(
   const notify = useEffectEvent(onEvent);
 
   useEffect(() => {
-    const onMessage = ({ source, origin, data }: MessageEvent<unknown>) => {
+    const expectedOrigin = streamingOrigin() ?? window.location.origin;
+    const onMessage = (event: MessageEvent<unknown>) => {
       const frame = frameRef.current?.contentWindow;
       // Both are null for a frame that is gone and for a message without a sender: they must not count as equal.
-      if (!frame || source !== frame || origin !== window.location.origin) return;
-      if (isPlayerMessage(data)) notify(data.data);
+      if (!frame || event.source !== frame || !isTrustedOrigin(event, expectedOrigin)) return;
+      if (isPlayerMessage(event.data)) notify(event.data.data);
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);

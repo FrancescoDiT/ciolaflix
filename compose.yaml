@@ -45,11 +45,16 @@ services:
       db: { condition: service_healthy }
 
   frontend:
-    build: { context: ., dockerfile: frontend/Dockerfile }
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        NEXT_PUBLIC_STREAMING_DOMAIN: ${NEXT_PUBLIC_STREAMING_DOMAIN:-}
     restart: unless-stopped
     environment:
       BACKEND_INTERNAL_URL: http://backend:8080
       MEDIA_ORIGINS: ${MEDIA_DOMAIN:+https://${MEDIA_DOMAIN}} ${MEDIA_ORIGINS:-}
+      NEXT_PUBLIC_STREAMING_DOMAIN: ${NEXT_PUBLIC_STREAMING_DOMAIN:-}
     networks: [web]
 
   proxy:

@@ -4,6 +4,7 @@ import { loadPlayback } from "@/features/detail/load";
 import { firstEpisode } from "@/features/detail/seasons";
 import type { WatchCta } from "@/features/detail/watch-cta";
 import { playableSource } from "@/features/player/playable-source";
+import { streamingOrigin } from "@/lib/csp";
 import { orNull } from "@/lib/api/errors";
 import { getMovie, getTrending, getTvShow } from "@/lib/api/server";
 import type { AppLocale, MediaPage, MediaSummary, MediaType } from "@/lib/api/types";
@@ -37,22 +38,27 @@ export async function getOtherTrending(locale: AppLocale, mediaType?: MediaType)
 
 /** What the list of titles does not say. Any of it can be missing: the title is shown all the same. */
 export async function loadFeatured(locale: AppLocale, media: MediaSummary): Promise<Featured> {
+  const isExternal = streamingOrigin() !== null;
   if (media.mediaType === "movie") {
-    const [movie, source] = await Promise.all([orNull(getMovie(locale, media.tmdbId)), loadPlayback(media, null)]);
+    const [movie, source] = await Promise.all([
+      orNull(getMovie(locale, media.tmdbId)),
+      isExternal ? null : loadPlayback(media, null),
+    ]);
     return {
       media,
       length: formatRuntime(movie?.runtimeMinutes),
-      watch: source && playableSource(source) ? { kind: source.kind } : null,
+      watch: isExternal ? { kind: null } : source && playableSource(source) ? { kind: source.kind } : null,
     };
   }
 
   const [t, show] = await Promise.all([getTranslations("detail"), orNull(getTvShow(locale, media.tmdbId))]);
   const seasons = visibleSeasons(show?.seasons ?? []);
   const first = firstEpisode(seasons, null, new Date().toISOString().slice(0, 10));
-  const source = first && (await loadPlayback(media, first));
+  const source = isExternal || !first ? null : await loadPlayback(media, first);
+  const canWatch = first !== null && (isExternal || (source !== null && playableSource(source) !== null));
   return {
     media,
     length: seasons.length > 0 ? t("seasonsOnly", { seasons: seasons.length }) : null,
-    watch: source && playableSource(source) ? { kind: source.kind, show: { firstEpisode: first, seasons, season: null } } : null,
+    watch: canWatch ? { kind: isExternal ? null : (source?.kind ?? null), show: { firstEpisode: first, seasons, season: null } } : null,
   };
 }

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { contentSecurityPolicy } from "./csp";
+import { contentSecurityPolicy, streamingOrigin } from "./csp";
 
 const directive = (policy: string, name: string) =>
   policy
@@ -11,6 +11,18 @@ it("frames can only show this site, whatever the media origins are", () => {
   expect(directive(contentSecurityPolicy({ nonce: "n" }), "frame-src")).toBe("'self'");
   const policy = contentSecurityPolicy({ nonce: "n", mediaOrigins: "https://media.example.org", canBeFramed: true });
   expect(directive(policy, "frame-src")).toBe("'self'");
+});
+
+it("the external streaming domain is allowed in frame-src only, and wrong values are left out", () => {
+  const policy = contentSecurityPolicy({ nonce: "n", streamingDomain: "player.example.org:443/" });
+  expect(directive(policy, "frame-src")).toBe("'self' https://player.example.org");
+  expect(directive(policy, "media-src")).toBe("'self' blob:");
+  expect(directive(policy, "connect-src")).toBe("'self'");
+
+  for (const bad of ["", "https://player.example.org", "player.example.org/path", "a..b.org", "*", "a.org; script-src *"]) {
+    expect(streamingOrigin(bad), bad).toBeNull();
+  }
+  expect(streamingOrigin("player.example.org:8443")).toBe("https://player.example.org:8443");
 });
 
 it("only this site can frame a page, and only when asked", () => {

@@ -14,6 +14,7 @@ export default function proxy(request: NextRequest) {
   const policy = contentSecurityPolicy({
     nonce,
     mediaOrigins: process.env.MEDIA_ORIGINS,
+    streamingDomain: process.env.NEXT_PUBLIC_STREAMING_DOMAIN,
     development: process.env.NODE_ENV === "development",
     canBeFramed: isPlayerPage,
   });

@@ -17,6 +17,7 @@ import { WatchLayout } from "@/features/detail/watch-layout";
 import { playableSource } from "@/features/player/playable-source";
 import { Player } from "@/features/player/player";
 import { getTvShow } from "@/lib/api/server";
+import { streamingOrigin } from "@/lib/csp";
 import { episodeLabel, visibleSeasons } from "@/lib/media-format";
 import { positiveInt } from "@/lib/params";
 
@@ -57,21 +58,22 @@ export default async function TvShowPage(props: Props) {
   const { media, creators, numberOfEpisodes } = show;
   const key = { mediaType: "tv", tmdbId: media.tmdbId } as const;
 
+  const isExternal = streamingOrigin() !== null;
   const first = firstEpisode(seasons, season, today);
   const episode = playing ? toRef(playing) : null;
   const loadOther = (seasonNumber: number) => loadSeason(locale, media.tmdbId, seasonNumber);
   const [source, previous, next] = await Promise.all([
-    episode || first ? loadPlayback(key, episode ?? first) : null,
+    isExternal ? ({ kind: "none", url: null } as const) : episode || first ? loadPlayback(key, episode ?? first) : null,
     season && episode ? previousEpisode(seasons, season, episode.episodeNumber, loadOther) : null,
     season && episode ? nextEpisode(seasons, season, episode.episodeNumber, today, loadOther) : null,
   ]);
   // null when there is none, and when the server could not say: then the player tries anyway.
-  const nextSource = next && (await loadPlayback(key, toRef(next)));
+  const nextSource = isExternal || !next ? null : await loadPlayback(key, toRef(next));
 
   // The browser only gets the episodes on show: some seasons have thousands.
   const part = season && seasonPart(season, today, playing?.episodeNumber ?? near);
   const loaded = season && { seasonNumber: season.seasonNumber, episodeNumbers: season.episodes.map(({ episodeNumber }) => episodeNumber) };
-  const watch = { media: key, kind: source?.kind ?? null, show: { firstEpisode: first, seasons, season: loaded } };
+  const watch = { media: key, kind: isExternal ? null : (source?.kind ?? null), show: { firstEpisode: first, seasons, season: loaded } };
   // TMDB also counts the seasons that it knows nothing about, which the page does not show, and sometimes hardly any episode.
   const totals = { seasons: seasons.length, episodes: numberOfEpisodes ?? 0 };
   const length = seasons.length === 0 ? null : t(totals.episodes < totals.seasons ? "seasonsOnly" : "totals", totals);
@@ -105,7 +107,7 @@ export default async function TvShowPage(props: Props) {
               seasons={seasons}
               part={part}
               playing={episode.episodeNumber}
-              hasVideo={source !== null && playableSource(source) !== null}
+              hasVideo={isExternal || (source !== null && playableSource(source) !== null)}
               today={today}
             />
           }

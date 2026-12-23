@@ -854,6 +854,38 @@ describe("next episode", () => {
   });
 });
 
+describe("external player", () => {
+  it("loads the external URL even without a local file, validates origin and video_id, and saves progress", async () => {
+    vi.stubEnv("NEXT_PUBLIC_STREAMING_DOMAIN", "player.example.org");
+    try {
+      const server = mockApi({ signedIn: true });
+      const { frame } = show(MOVIE, { source: NONE, locale: "en" });
+      const el = await screen.findByTitle<HTMLIFrameElement>("Video: Sample");
+      expect(el).toHaveAttribute("src", "https://player.example.org/movie/603?lang=en");
+      const readDoc = vi.spyOn(el, "contentDocument", "get");
+      fireEvent.load(el);
+      expect(readDoc).not.toHaveBeenCalled();
+
+      const post = (origin: string, event: PlayerEvent["event"], currentTime: number, video_id = MOVIE.tmdbId) =>
+        act(() => {
+          const data = { type: "PLAYER_EVENT", data: { event, currentTime, duration: 100, video_id } };
+          window.dispatchEvent(new MessageEvent("message", { data, origin, source: frame().contentWindow }));
+        });
+
+      post(window.location.origin, "play", 0);
+      post("https://player.example.org", "play", 0, 999);
+      post("https://player.example.org", "pause", 25, 999);
+      await waitFor(() => expect(savesOf(server, MOVIE)).toEqual([]));
+
+      post("https://player.example.org", "play", 0);
+      post("https://player.example.org", "pause", 25);
+      await waitFor(() => expect(savesOf(server, MOVIE)).toEqual([{ positionSeconds: 25, durationSeconds: 100 }]));
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});
+
 describe("after three episodes started by themselves", () => {
   async function watchThree() {
     mockApi();

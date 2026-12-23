@@ -14,11 +14,12 @@ import { useCurrentPath } from "@/features/session/use-current-path";
 import { useSession } from "@/features/session/use-session";
 import { Link } from "@/i18n/navigation";
 import type { Progress } from "@/lib/api/types";
+import { streamingOrigin } from "@/lib/csp";
 import { episodeLabel } from "@/lib/media-format";
 import { startFrom } from "@/lib/media-href";
 import { LoadingMark } from "./loading-mark";
 import { COUNTDOWN_SECONDS, NextEpisodeCard } from "./next-episode-card";
-import { playableSource } from "./playable-source";
+import { canPlaySource } from "./playable-source";
 import type { PlayerProps } from "./player";
 import { playerAddress } from "./player-address";
 import { PlayerNotice } from "./player-notice";
@@ -116,7 +117,7 @@ function ViewingFrame({
   /** The keyboard focus is in the card of the next episode. */
   const [isChoosing, setIsChoosing] = useState(false);
   const { isLeaving, goToNext, cancelNext } = useNextEpisode({ media, episode, next, onAdvance });
-  const canPlay = playableSource(source) !== null;
+  const canPlay = canPlaySource(source);
   // From the address and not from the page: going forward to the player again brings back the page of before, which would start
   // over a second time. Read once, because it leaves the address as soon as it has been used.
   const address = useSearchParams();
@@ -131,7 +132,8 @@ function ViewingFrame({
 
   const { save, isFailing } = useProgressSaver(media, episode, step.name === "playing" ? step.startAt : null, isStartUnsure);
   usePlayerMessages(frameRef, (message) => {
-    const { event, currentTime, duration } = message;
+    const { event, currentTime, duration, video_id: videoId } = message;
+    if (videoId !== media.tmdbId) return;
     setFrame("working");
     if (event === "ended") setStage(isUnattended ? "unattended" : "ended");
     else setStage(duration - currentTime <= Math.min(ENDING_SECONDS, duration / 10) ? "ending" : "watching");
@@ -178,8 +180,8 @@ function ViewingFrame({
 
   const onLoad = () => {
     setFrame((current) => (current === "loading" ? "loaded" : current));
-    // The page in the frame keeps its keys and clicks to itself. It is null if the browser shows an error of its own there.
-    const page = frameRef.current?.contentDocument;
+    // The page in the frame keeps its keys and clicks to itself. It is null cross-origin or on a browser error page.
+    const page = streamingOrigin() ? null : frameRef.current?.contentDocument;
     page?.addEventListener("pointerdown", onInteraction);
     page?.addEventListener("keydown", onInteraction);
     // The keys of the player work when focus is inside it.

@@ -1,7 +1,9 @@
 import { render } from "@testing-library/react";
 import { useRef } from "react";
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { usePlayerMessages } from "./use-player-messages";
+
+afterEach(() => vi.unstubAllEnvs());
 
 const DATA = { event: "timeupdate", currentTime: 12.5, duration: 30, video_id: 27205 };
 const MESSAGE = { type: "PLAYER_EVENT", data: DATA };
@@ -80,4 +82,16 @@ it("stops listening when it closes", () => {
   unmount();
   post({ source });
   expect(onEvent).not.toHaveBeenCalled();
+});
+
+it("with an external domain, accepts only that origin and rejects this site", () => {
+  vi.stubEnv("NEXT_PUBLIC_STREAMING_DOMAIN", "player.example.org");
+  const { post, onEvent } = setUp();
+  post({ origin: window.location.origin });
+  post({ origin: "https://player.example.org.evil.example" });
+  post({ origin: "null" });
+  expect(onEvent).not.toHaveBeenCalled();
+
+  post({ origin: "https://player.example.org:443" });
+  expect(onEvent).toHaveBeenCalledExactlyOnceWith(DATA);
 });

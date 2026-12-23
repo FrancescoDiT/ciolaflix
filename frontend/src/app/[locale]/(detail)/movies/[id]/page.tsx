@@ -13,6 +13,7 @@ import { WatchHeading } from "@/features/detail/watch-heading";
 import { WatchLayout } from "@/features/detail/watch-layout";
 import { Player } from "@/features/player/player";
 import { getMovie } from "@/lib/api/server";
+import { streamingOrigin } from "@/lib/csp";
 import { formatRuntime } from "@/lib/media-format";
 import { mediaHref } from "@/lib/media-href";
 import { firstParam, positiveInt } from "@/lib/params";
@@ -39,8 +40,9 @@ export default async function MoviePage({ params, searchParams }: Props) {
   const { media, runtimeMinutes, directors } = movie;
   const isPlaying = firstParam(query.play) === "1";
   const key = { mediaType: "movie", tmdbId: media.tmdbId } as const;
-  const source = await loadPlayback(key, null);
-  const watch = { media: key, kind: source?.kind ?? null };
+  const isExternal = streamingOrigin() !== null;
+  const source = isExternal ? ({ kind: "none", url: null } as const) : await loadPlayback(key, null);
+  const watch = { media: key, kind: isExternal ? null : (source?.kind ?? null) };
 
   return (
     <TitlePage title={media.title} isPlaying={isPlaying}>

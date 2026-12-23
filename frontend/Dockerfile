@@ -6,6 +6,8 @@ COPY frontend/package.json frontend/package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 COPY contracts/openapi.yaml /src/contracts/openapi.yaml
 COPY frontend ./
+ARG NEXT_PUBLIC_STREAMING_DOMAIN=""
+ENV NEXT_PUBLIC_STREAMING_DOMAIN=$NEXT_PUBLIC_STREAMING_DOMAIN
 RUN npm run build
 
 FROM node:24-alpine

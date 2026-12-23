@@ -44,6 +44,19 @@ it("every response has a policy with a different nonce", () => {
   expect(first).not.toBe(policy());
 });
 
+it("allows the configured external streaming domain in frame-src", () => {
+  const previous = process.env.NEXT_PUBLIC_STREAMING_DOMAIN;
+  process.env.NEXT_PUBLIC_STREAMING_DOMAIN = "player.example.org";
+  try {
+    expect(visit("/it/movies/27205?play=1", {}).response.headers.get("Content-Security-Policy")).toContain(
+      "frame-src 'self' https://player.example.org;",
+    );
+  } finally {
+    if (previous === undefined) delete process.env.NEXT_PUBLIC_STREAMING_DOMAIN;
+    else process.env.NEXT_PUBLIC_STREAMING_DOMAIN = previous;
+  }
+});
+
 describe("player pages", () => {
   const PLAYER_PAGES = ["/embed/movie/27205?lang=en", "/embed/tv/1396/1/2?lang=it&startAt=60"];
   const OTHER_PAGES = ["/it", "/en/movies/27205?play=1", "/it/embed/movie/27205", "/it/embedded"];
