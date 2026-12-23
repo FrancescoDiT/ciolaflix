@@ -24,10 +24,12 @@ In development `/it/dev/ui` shows every component. The page does not exist in th
 | Name | Use | Default |
 |---|---|---|
 | `BACKEND_INTERNAL_URL` | Backend address as seen by the Next.js server | `http://localhost:8080` |
-| `MEDIA_ORIGINS` | Space-separated origins, besides the site's own, from which the player may load mp4 and hls files | none |
+| `MEDIA_ORIGINS` | Space-separated origins, besides the site's own, from which the local fallback player may load mp4 and hls files | none |
+| `NEXT_PUBLIC_STREAMING_DOMAIN` | Bare domain of the external iframe player, without `https://` (for example `player.example.org`). Empty uses the local `/embed` player | none |
 
-They are read at startup, so the same image works in every environment. None of them reaches the browser. For
-development, copy `.env.example` to `.env.local`.
+`BACKEND_INTERNAL_URL` and `MEDIA_ORIGINS` are read at startup and never reach the browser. `NEXT_PUBLIC_STREAMING_DOMAIN` is
+inlined at build time (passed as a build arg and environment variable in `compose.yaml`) and reaches the browser, so rebuild
+the frontend image after changing it. For development, copy `.env.example` to `.env.local`.
 
 `API_REWRITE=1` makes Next.js forward `/api/v1` in production too, and is only for the tests: in the full system the
 reverse proxy does it.
@@ -56,7 +58,7 @@ docker build -f frontend/Dockerfile -t ciolaflix-frontend .
 |---|---|
 | `messages/` | Italian and English text. A test checks that keys and placeholders match |
 | `src/app/[locale]/` | Pages |
-| `src/app/embed/` | Player pages, shown in a frame by the title pages |
+| `src/app/embed/` | Local fallback player pages, shown in a frame when `NEXT_PUBLIC_STREAMING_DOMAIN` is empty |
 | `src/features/` | Features: session, catalogue, detail, player, lists, account, administration |
 | `src/components/` | Reusable components. `ui/` comes from shadcn/ui, `react-bits/` from React Bits |
 | `src/lib/api/` | API client: `browser.ts` for user data, `server.ts` for the public catalogue |
@@ -80,16 +82,19 @@ missing the dots are not there, and nothing else changes.
 
 ## Player
 
-The video is on a page of its own, which the title page shows in a frame:
+The title page displays playback inside an `<iframe>`, with `?lang=it` or `?lang=en` and optional `&startAt=` (seconds to
+start from):
 
-- `/embed/movie/{id}` for a movie, `/embed/tv/{id}/{season}/{episode}` for an episode, with TMDB ids;
-- `?lang=it` or `?lang=en` for the language, `?startAt=` for the second to start from.
+- **External player** (`NEXT_PUBLIC_STREAMING_DOMAIN` set): loads `https://<domain>/movie/{id}` for a movie and
+  `https://<domain>/tv/{id}/{season}/{episode}` for an episode, using TMDB ids. All movies and aired TV episodes are playable
+  without calling `GET /playback`. Content Security Policy `frame-src` allows `'self'` and that exact origin, and the host
+  page never accesses the iframe's `contentDocument`.
+- **Local fallback** (`NEXT_PUBLIC_STREAMING_DOMAIN` empty): loads `/embed/movie/{id}` and
+  `/embed/tv/{id}/{season}/{episode}`, which play only what `GET /playback` answers from the operator's manifest. How to add
+  a file is in the [main README](../README.md#playback). Content Security Policy allows frames from the same origin only, and
+  only this site can frame the `/embed` pages.
 
-These pages play what `GET /playback` answers, that is the files in the operator's manifest, and nothing else. How to add a file
-is in the [main README](../README.md#your-own-files). The content security policy allows frames from the same origin only, and only
-this site can frame the player pages.
-
-The player page tells the page around it what happens with `postMessage`, only to its own origin:
+The player inside the frame reports playback state with `postMessage`:
 
 ```json
 { "type": "PLAYER_EVENT", "data": { "event": "timeupdate", "currentTime": 61.2, "duration": 5400, "video_id": 27205 } }
@@ -97,25 +102,27 @@ The player page tells the page around it what happens with `postMessage`, only t
 
 | Field | Meaning |
 |---|---|
-| `event` | `play`, `pause`, `seeked`, `ended`, or `timeupdate`, sent at most once a second while playing |
-| `currentTime`, `duration` | Seconds. Nothing is sent until the duration is known |
+| `event` | `play`, `pause`, `seeked`, `ended`, or `timeupdate` (emitted at most once a second while playing by the local player) |
+| `currentTime`, `duration` | Seconds. Must be finite, with `duration > 0` |
 | `video_id` | TMDB id of the movie or, for an episode, of the show |
 
-At the end only `ended` is sent, without a `pause`. A file that stops well before its declared duration, as after an interrupted
-upload, is an error and not an `ended`: it must not count as watched. When the browser wants a click before it plays, a `pause`
-is sent without a `play`. Reaching `startAt` does not count as `seeked`.
+The title page accepts these messages only when `event.source` is its own iframe, the sender origin strictly matches
+`NEXT_PUBLIC_STREAMING_DOMAIN` (or `window.location.origin` in fallback mode) using the `Origin` API with a `new URL()`
+fallback rejecting opaque `"null"` origins, and `video_id` matches the active title's TMDB id.
 
-HLS plays with the quality that suits the connection, without a menu. hls.js is downloaded only for it, except in Safari, which
-reads it by itself. Where the storage does not answer `Range` requests the browser cannot jump: the video starts from the
-beginning, whatever `startAt` says, and the position bar cannot be moved.
+From those events it saves progress: every 15 seconds of playing, on pause, 2 seconds after the last jump, at the end, and
+when the page is hidden or closed. If the video starts somewhere else than asked, or the saved position could not be read,
+nothing is saved until a minute has been watched or the user jumps. A message above the video says when the session has
+ended, and when five saves in a row have failed.
 
-The title page accepts these messages only from its own frame. From them it saves the position: every 15 seconds of playing, on
-pause, 2 seconds after the last jump, at the end, and when the page is hidden or closed. If the video starts somewhere else than
-asked, or the saved position could not be read, nothing is saved until a minute has been watched or the user jumps. A message above
-the video says when the session has ended, and when five saves in a row have failed.
+It also provides a resume/start-over prompt, a next-episode card 30 seconds before the end (or the last tenth of a short
+video) with an 8-second auto-start countdown on `ended`, a "still watching?" prompt after three automatic starts, and a
+reload prompt if the frame stays silent for 12 seconds after loading.
 
-A next episode without a file is not offered: the button of the show says that it is not available yet, and "Continue watching"
-leaves the show out until the file is there.
+In **local fallback** mode only: at the end only `ended` is sent without a `pause`; a file that stops well before its
+declared duration is an error rather than `ended`; when autoplay is blocked a `pause` is sent without a `play`; reaching
+`startAt` does not count as `seeked`; HLS uses hls.js except in Safari; without `Range` support seeking is disabled; and a
+next episode without a file is not offered (nor shown in "Continue watching").
 
 ## Session
 

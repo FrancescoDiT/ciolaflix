@@ -1,4 +1,5 @@
-# Titles the operator has the right to distribute. Only these can be played.
+# Titles the operator has the right to distribute. Used only for the local player fallback when
+# NEXT_PUBLIC_STREAMING_DOMAIN is empty.
 # Copy to playback.yaml, set PLAYBACK_MANIFEST and restart: an error in here stops the startup.
 #
 # mediaType  movie or tv

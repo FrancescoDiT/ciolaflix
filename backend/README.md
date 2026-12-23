@@ -37,7 +37,7 @@ The service answers on `http://localhost:8080/api/v1`; its health is on `/actuat
 | `SIGNUP_LIMIT_PER_IP` | no | Sign-ups per IP every 15 minutes, default `20` |
 | `TRUSTED_PROXIES` | no | Regular expression for the IPs of trusted reverse proxies, default loopback |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | no | First administrator, created at startup if the email is not registered. At least 12 characters |
-| `PLAYBACK_MANIFEST` | no | File listing the titles you hold rights to, see [`playback.example.yaml`](playback.example.yaml) |
+| `PLAYBACK_MANIFEST` | no | File listing the titles you hold rights to, see [`playback.example.yaml`](playback.example.yaml). Used only for the local player fallback when `NEXT_PUBLIC_STREAMING_DOMAIN` is empty |
 | `MEDIA_DOMAIN` | no | Domain of the storage that holds those files, without `https://`. Empty: the site itself |
 
 ## Tests
@@ -72,7 +72,7 @@ least 30 seconds before forcing it to stop.
 | `admin` | User list, restricted to the `admin` role |
 | `catalog` | TMDB client, cache and normalisation |
 | `library` | Favourites, watchlist, positions and "continue watching" |
-| `playback` | Authorised files |
+| `playback` | Authorised files for the local player fallback (unused when `NEXT_PUBLIC_STREAMING_DOMAIN` is set) |
 | `shared` | Errors, security and web configuration |
 
 ## Good to know

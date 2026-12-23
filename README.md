@@ -1,7 +1,7 @@
 # Ciolaflix
 
-A catalogue of movies and TV shows, in Italian and English: search, favourites, watchlist, and resumable playback for the
-files the operator has rights to.
+A catalogue of movies and TV shows, in Italian and English: search, favourites, watchlist, and resumable playback via a
+configurable external iframe player (with a local manifest-based fallback for files the operator has rights to).
 
 - **Frontend**: Next.js, TypeScript, Tailwind, shadcn/ui
 - **Backend**: Spring Boot, Java 25, Spring Security with JWT, MariaDB
@@ -28,10 +28,23 @@ In production, put the site behind a proxy that handles HTTPS: remove `COOKIES_S
 
 An installation from before the new data model is updated by following [`docs/UPDATE.md`](docs/UPDATE.md).
 
-### Your own files
+### Playback
 
-The site plays only the files you add, in its own player. There are no trailers: a title without a file says that it is not
-available yet. Add only files you have the rights to. Nothing in the code has to change.
+There are no trailers. Playback works in two modes depending on `NEXT_PUBLIC_STREAMING_DOMAIN` in `.env`:
+
+- **External iframe player** (when `NEXT_PUBLIC_STREAMING_DOMAIN` is set): set it to the bare domain without `https://`, for
+  example `player.example.org`, then rebuild the frontend with `docker compose up --build --wait`. Movies load
+  `https://<domain>/movie/{id}?lang={locale}` and TV episodes load `https://<domain>/tv/{id}/{season}/{episode}?lang={locale}`
+  (with `&startAt={seconds}` when resuming). All movies and aired TV episodes are playable without `PLAYBACK_MANIFEST`, and
+  the backend is used only to load and save watch progress. Content Security Policy `frame-src` allows `'self'` and that
+  origin; incoming `postMessage` events are accepted only from the player frame, that exact origin, and the matching TMDB
+  `video_id`.
+- **Local player fallback** (when `NEXT_PUBLIC_STREAMING_DOMAIN` is empty): the site plays only the files listed in your
+  manifest, in its own `/embed` player. A title without a file says that it is not available yet.
+
+#### Local player fallback (your own files)
+
+When `NEXT_PUBLIC_STREAMING_DOMAIN` is empty, add only files you have the rights to. Nothing in the code has to change.
 
 The first time:
 
@@ -119,8 +132,9 @@ either, the problem is in the file or in the platform. If it can, its console, o
 ./e2e/run.sh
 ```
 
-It starts a temporary system with a simulated TMDB, runs the tests with the videos on the site and then on a separate
-platform, and removes it. Only Docker is needed. The tests for each side are described in their READMEs.
+It starts a temporary system with a simulated TMDB, leaves `NEXT_PUBLIC_STREAMING_DOMAIN` unset to exercise the local player
+fallback with videos on the site and then on a separate platform, and removes it. Only Docker is needed. The tests for each
+side are described in their READMEs.
 
 ## Credits and licences
 
