@@ -15,10 +15,12 @@ vi.mock("@/lib/hard-navigate", () => ({ hardNavigate: vi.fn() }));
 let server: ReturnType<typeof mockApi>;
 let client: QueryClient;
 beforeEach(() => {
+  vi.stubEnv("NEXT_PUBLIC_STREAMING_DOMAIN", "player.example.org");
   server = mockApi({ signedIn: true });
 });
 // A removal still waiting would send its request during another test.
 afterEach(() => {
+  vi.unstubAllEnvs();
   cancelRemoval(client, { mediaType: "movie", tmdbId: 27205 });
   cancelRemoval(client, { mediaType: "tv", tmdbId: 1396 });
 });
@@ -71,8 +73,6 @@ it("says how much is left of a movie and of an episode", async () => {
   const show = await cardOf("Breaking Bad");
   expect(show.getByText("S1:E2, ancora 40m")).toBeInTheDocument();
   expect(show.getByRole("link")).toHaveAttribute("href", "/it/tv/1396?season=1&episode=2&from=saved");
-  // What was left halfway has a video.
-  expect(server.sent.filter(({ path }) => path.startsWith("/playback"))).toHaveLength(0);
 });
 
 it("after a finished episode it offers the next one, without a bar", async () => {
@@ -84,27 +84,15 @@ it("after a finished episode it offers the next one, without a bar", async () =>
   expect(show.getByRole("link")).toHaveAttribute("href", "/it/tv/1396?season=1&episode=3&from=saved");
 });
 
-/** Season 1 of the sample show has files, season 2 has none. */
-describe("a show whose next episode has no video", () => {
+describe("a show whose next episode has yet to start, without an external player", () => {
+  beforeEach(() => vi.stubEnv("NEXT_PUBLIC_STREAMING_DOMAIN", ""));
   const FINISHED = { positionSeconds: 2990, durationSeconds: 3000, episodeNumber: 3 };
 
-  it("is left out, and comes back with the video", async () => {
+  it("is left out", async () => {
     setPositions({ tmdbId: 27205, positionSeconds: 3800, durationSeconds: 8880 }, { tmdbId: 1396, ...FINISHED });
     renderRow();
     await screen.findByRole("link", { name: "Inception" });
     expect(screen.queryByRole("link", { name: "Breaking Bad" })).not.toBeInTheDocument();
-    expect(server.sent.filter(({ path }) => path.startsWith("/playback"))).toHaveLength(1);
-
-    server.override(http.get("*/playback/tv/1396", () => HttpResponse.json({ kind: "mp4", url: "/sample" })));
-    await act(() => client.invalidateQueries({ queryKey: queryKeys.progressLists }));
-    expect((await cardOf("Breaking Bad")).getByText("Prossimo episodio, S2:E1")).toBeInTheDocument();
-  });
-
-  it("stays when the server cannot say", async () => {
-    setPositions({ tmdbId: 1396, ...FINISHED });
-    server.override(http.get("*/playback/tv/1396", () => HttpResponse.json({ code: "RATE_LIMITED" }, { status: 429 })));
-    renderRow();
-    expect(await screen.findByRole("link", { name: "Breaking Bad" })).toBeInTheDocument();
   });
 
   it("does not keep the row alone", async () => {

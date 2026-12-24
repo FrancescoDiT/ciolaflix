@@ -14,8 +14,7 @@ export function Footer({ year }: { year: number }) {
       <div className="page-gutter mx-auto max-w-7xl py-[clamp(2rem,4vw,3rem)] text-[0.95rem] text-muted-foreground">
         <div className="mx-auto mb-8 max-w-2xl text-center">
           <p className="text-foreground">
-            <Logo className="text-2xl" />{" "}
-            <small className="font-display text-[0.8rem] font-extrabold text-time font-stretch-[115%]">2.0</small>
+            <Logo className="text-2xl" />
           </p>
           <p className="mt-4 text-balance">{t("tagline")}</p>
         </div>

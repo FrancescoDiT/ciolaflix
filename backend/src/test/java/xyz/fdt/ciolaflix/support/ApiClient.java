@@ -6,14 +6,22 @@ import jakarta.servlet.http.Cookie;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+import xyz.fdt.ciolaflix.auth.Language;
+import xyz.fdt.ciolaflix.auth.User;
+import xyz.fdt.ciolaflix.auth.UserRepository;
 
 /** Behaves like a browser: keeps cookies and copies XSRF-TOKEN into the header of writes. Every
  * response must honour the contract. */
 public class ApiClient {
+
+    private static final String PASSWORD = "correct horse";
+    private static final String PASSWORD_HASH =
+            PasswordEncoderFactories.createDelegatingPasswordEncoder().encode(PASSWORD);
 
     private final MockMvc mvc;
     private final Map<String, Cookie> cookies = new LinkedHashMap<>();
@@ -22,11 +30,14 @@ public class ApiClient {
         this.mvc = mvc;
     }
 
+    /** A new regular user, already signed in. The API creates accounts only for administrators, so this one is written
+     * to the database. */
     public ApiClient signedUp(String email) throws Exception {
-        post("/auth/signup", """
-                {"email":"%s","password":"correct horse","firstName":"Ada","lastName":"Rossi"}""".formatted(email))
+        mvc.getDispatcherServlet().getWebApplicationContext().getBean(UserRepository.class)
+                .save(new User(email, PASSWORD_HASH, "Ada", "Rossi", Language.IT));
+        post("/auth/login", "{\"email\":\"%s\",\"password\":\"%s\"}".formatted(email, PASSWORD))
                 .andExpect(result -> {
-                    if (result.getResponse().getStatus() != 201) {
+                    if (result.getResponse().getStatus() != 200) {
                         throw new AssertionError(result.getResponse().getContentAsString());
                     }
                 });

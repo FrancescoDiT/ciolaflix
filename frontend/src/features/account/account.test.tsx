@@ -1,8 +1,11 @@
 import { readFileSync } from "node:fs";
 import { screen, waitFor } from "@testing-library/react";
 import { http } from "msw/http";
-import { describe, expect, it, vi } from "vitest";
+import { startTransition } from "react";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { parse } from "yaml";
+import { AccountMenu } from "@/components/layout/account-menu";
+import { reloadPage } from "@/lib/hard-navigate";
 import { DEMO_EMAIL, DEMO_PASSWORD } from "@/mocks/accounts";
 import { problem } from "@/mocks/handlers";
 import { mockApi } from "@/test/api";
@@ -11,8 +14,13 @@ import { goOffline } from "@/test/offline";
 import { renderApp } from "@/test/render";
 import { GuestOnly } from "./guest-only";
 import { LoginForm } from "./login-form";
-import { changePasswordSchema, deleteAccountSchema, loginSchema, profileSchema, signupSchema } from "./schemas";
-import { SignupForm } from "./signup-form";
+import { changePasswordSchema, createUserSchema, deleteAccountSchema, loginSchema, profileSchema, setPasswordSchema } from "./schemas";
+
+vi.mock("@/lib/hard-navigate", () => ({ reloadPage: vi.fn() }));
+beforeEach(() => {
+  vi.mocked(reloadPage).mockClear();
+  window.history.replaceState(null, "", "/");
+});
 
 type User = ReturnType<typeof renderApp>["user"];
 
@@ -23,18 +31,13 @@ const login = () =>
     </GuestOnly>,
   );
 
+/** While the session is checked the form is in its place, but cannot be seen. */
+const isFormShown = () => screen.getByLabelText("Email").closest(".invisible") === null;
+
 async function submitLogin(user: User, email: string, password: string) {
   await user.type(screen.getByLabelText("Email"), email);
   await user.type(screen.getByLabelText("Password"), password);
   await user.click(screen.getByRole("button", { name: "Accedi" }));
-}
-
-async function submitSignup(user: User, email: string, password = "long-password") {
-  await user.type(screen.getByLabelText("Nome"), "Ada");
-  await user.type(screen.getByLabelText("Cognome"), "Example");
-  await user.type(screen.getByLabelText("Email"), email);
-  await user.type(screen.getByLabelText("Password"), password);
-  await user.click(screen.getByRole("button", { name: "Crea account" }));
 }
 
 describe("login", () => {
@@ -77,7 +80,7 @@ describe("login", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(text);
   });
 
-  it("does not try the session check again and again when the server is not there", async () => {
+  it("shows the form at the first failure of the check, which is not tried again and again when the server is not there", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const server = mockApi();
     const { user } = login();
@@ -101,7 +104,7 @@ describe("login", () => {
     for (const secret of [DEMO_EMAIL, DEMO_PASSWORD, ...server.httpOnly.values()]) expect(stored).not.toContain(secret);
   });
 
-  it("a slow initial check does not close the session just opened", async () => {
+  it("the form waits for the check of the session, and is gone once there is one", async () => {
     const server = mockApi();
     let release = () => {};
     const held = new Promise<void>((resolve) => (release = resolve));
@@ -112,12 +115,57 @@ describe("login", () => {
       }),
     );
     const { user } = login();
-    await submitLogin(user, DEMO_EMAIL, DEMO_PASSWORD);
-    expect(server.sentTo("POST", "/auth/login")).toHaveLength(0);
+    await waitFor(() => expect(server.sentTo("POST", "/auth/refresh")).toHaveLength(1));
+    expect(isFormShown()).toBe(false);
     release();
+    await waitFor(() => expect(isFormShown()).toBe(true));
+    await submitLogin(user, DEMO_EMAIL, DEMO_PASSWORD);
     await waitFor(() => expect(navigation.router.replace).toHaveBeenCalled());
-    // With the session open the login form is gone, and must not come back.
     expect(screen.queryByLabelText("Email")).toBeNull();
+  });
+
+  it("whoever only has a session to renew goes back to the page without seeing the form", async () => {
+    const server = mockApi({ signedIn: true });
+    server.state.access.clear();
+    goTo("/it/login?next=/movies/603%3Fplay%3D1");
+    // The page is on its way, until the end of the test: React would hold back the transitions of the next ones.
+    let arrive = () => {};
+    const page = new Promise<void>((resolve) => (arrive = resolve));
+    onTestFinished(() => arrive());
+    navigation.router.replace.mockImplementation(() => startTransition(() => page));
+    login();
+    expect(isFormShown()).toBe(false);
+    await waitFor(() => expect(navigation.router.replace).toHaveBeenCalled());
+    expect(navigation.router.replace.mock.calls).toEqual([["/it/movies/603?play=1"]]);
+    expect(screen.queryByLabelText("Email")).toBeNull();
+    expect(reloadPage).not.toHaveBeenCalled();
+  });
+
+  it("when the router comes back here, because it remembers that the page led here, the page is loaded in full", async () => {
+    mockApi({ signedIn: true });
+    goTo("/en/login?next=/movies/603%3Fplay%3D1");
+    login();
+    const visited = window.history.length;
+    await waitFor(() => expect(reloadPage).toHaveBeenCalled());
+    expect(window.location.pathname + window.location.search).toBe("/it/movies/603?play=1");
+    expect(window.history).toHaveLength(visited);
+    expect(reloadPage).toHaveBeenCalledTimes(1);
+    expect(navigation.router.replace).toHaveBeenCalledTimes(1);
+  });
+
+  it("a user still in memory is not enough to go back: the server has to answer first", async () => {
+    const server = mockApi({ signedIn: true });
+    const { rerender } = renderApp(<AccountMenu />);
+    await screen.findByRole("button", { name: "DU, account di Demo" });
+    server.state.access.clear();
+    server.state.refresh.clear();
+    rerender(
+      <GuestOnly>
+        <LoginForm />
+      </GuestOnly>,
+    );
+    await waitFor(() => expect(isFormShown()).toBe(true));
+    expect(navigation.router.replace).not.toHaveBeenCalled();
   });
 
   it("ignores a return to another site", async () => {
@@ -139,52 +187,21 @@ describe("login", () => {
   });
 });
 
-describe("sign-up", () => {
-  it("creates the account with the page's language", async () => {
-    const server = mockApi();
-    const { user } = renderApp(<SignupForm />);
-    await submitSignup(user, "ada@example.com");
-    await waitFor(() => expect(server.state.accounts).toHaveLength(3));
-    expect(server.state.accounts[2]?.profile).toMatchObject({ firstName: "Ada", preferredLocale: "it" });
-  });
-
-  it("shows on the field that the email is already in use", async () => {
-    mockApi();
-    const { user } = renderApp(<SignupForm />);
-    await submitSignup(user, DEMO_EMAIL);
-    await waitFor(() =>
-      expect(screen.getByLabelText("Email")).toHaveAccessibleDescription("Esiste già un account con questa email."),
-    );
-  });
-
-  it("rejects a short password", async () => {
-    const server = mockApi();
-    const { user } = renderApp(<SignupForm />);
-    await submitSignup(user, "ada@example.com", "short");
-    expect(await screen.findByText("La password deve avere almeno 8 caratteri.")).toBeInTheDocument();
-    expect(server.sentTo("POST", "/auth/signup")).toHaveLength(0);
-  });
-});
-
-it.each([
-  ["login", <LoginForm key="login" />, submitLogin, "Accedi"],
-  ["sign-up", <SignupForm key="signup" />, submitSignup, "Crea account"],
-] as const)("offline the %s says so, where it can be seen, and can be sent again", async (_name, form, submit, button) => {
+it("offline the login says so, where it can be seen, and can be sent again", async () => {
   const server = mockApi();
-  const { user } = renderApp(form);
+  const { user } = renderApp(<LoginForm />);
   const showOnScreen = vi.spyOn(Element.prototype, "scrollIntoView");
   const goOnline = goOffline();
-  await submit(user, "ada@example.com", "long-password");
+  await submitLogin(user, "ada@example.com", "long-password");
   const alert = await screen.findByRole("alert");
   expect(alert).toHaveTextContent("Connessione non riuscita. Controlla la rete e riprova.");
   expect(showOnScreen.mock.contexts).toContain(alert);
-  expect(screen.getByRole("button", { name: button })).toHaveAttribute("aria-disabled", "false");
+  expect(screen.getByRole("button", { name: "Accedi" })).toHaveAttribute("aria-disabled", "false");
 
   goOnline();
-  // The password is wrong for the login, and right for a new account: in both cases the server has answered.
-  await user.click(screen.getByRole("button", { name: button }));
-  await waitFor(() => expect(screen.queryByText(/^Connessione/)).toBeNull());
-  await waitFor(() => expect(server.sent.filter(({ path }) => /^.auth.(login|signup)$/.test(path))).toHaveLength(1));
+  await user.click(screen.getByRole("button", { name: "Accedi" }));
+  expect(await screen.findByText("Email o password non corrette.")).toBeInTheDocument();
+  expect(server.sentTo("POST", "/auth/login")).toHaveLength(1);
 });
 
 it("the password can be shown and hidden", async () => {
@@ -221,6 +238,7 @@ describe("consistency with the contract", () => {
     firstName: "Ada",
     lastName: "Example",
     rememberMe: false,
+    role: "user",
   };
   const emailOf = (length: number) => {
     const domain = `${"d".repeat(60)}.${"e".repeat(60)}.${"f".repeat(60)}.com`;
@@ -228,7 +246,9 @@ describe("consistency with the contract", () => {
   };
 
   it.each([
-    ["SignupRequest", signupSchema(translate), ["email", "password", "firstName", "lastName"]],
+    ["CreateUserRequest", createUserSchema(translate), ["email", "password", "firstName", "lastName"]],
+    ["UpdateUserRequest", profileSchema(translate), ["firstName", "lastName"]],
+    ["SetPasswordRequest", setPasswordSchema(translate), ["password"]],
     ["LoginRequest", loginSchema(translate), ["email", "password"]],
     ["UpdateProfileRequest", profileSchema(translate), ["firstName", "lastName"]],
     ["ChangePasswordRequest", changePasswordSchema(translate), ["currentPassword", "newPassword"]],
@@ -245,15 +265,15 @@ describe("consistency with the contract", () => {
     }
   });
 
-  it("an address without a dotted domain can log in, as for an administrator, but not sign up", () => {
+  it("an address without a dotted domain can log in, as for an administrator, but a new user cannot have one", () => {
     const values = { ...valid, email: "admin@localhost" };
     expect(loginSchema(translate).safeParse(values).success).toBe(true);
-    expect(signupSchema(translate).safeParse(values).success).toBe(false);
+    expect(createUserSchema(translate).safeParse(values).success).toBe(false);
     expect(loginSchema(translate).safeParse({ ...valid, email: "admin" }).success).toBe(false);
   });
 
   it("the password limit is in bytes, not characters", () => {
-    expect(signupSchema(translate).safeParse({ ...valid, password: "è".repeat(37) }).success).toBe(false);
+    expect(createUserSchema(translate).safeParse({ ...valid, password: "è".repeat(37) }).success).toBe(false);
     expect(changePasswordSchema(translate).safeParse({ ...valid, newPassword: "è".repeat(37) }).success).toBe(false);
   });
 });

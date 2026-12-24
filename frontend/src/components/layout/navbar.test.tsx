@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { delay } from "msw";
 import { http, HttpResponse } from "msw/http";
 import { describe, expect, it, vi } from "vitest";
-import { ADMIN_EMAIL } from "@/mocks/accounts";
+import { ADMIN_EMAIL, SUPERADMIN_EMAIL } from "@/mocks/accounts";
 import { problem } from "@/mocks/handlers";
 import { mockApi } from "@/test/api";
 import { goTo, navigation } from "@/test/navigation";
@@ -28,12 +28,15 @@ describe("top bar", () => {
     expect(nav.getByRole("link", { name: "Home" })).not.toHaveAttribute("aria-current");
   });
 
-  it("has no login link where there is already a form", async () => {
+  it("on the login page has only the logo, language and theme, for the keyboard too", async () => {
     mockApi();
     goTo("/it/login");
-    renderApp(<Navbar />);
+    const { user } = renderApp(<Navbar />);
     await screen.findByRole("button", { name: "Lingua e tema" });
-    expect(screen.queryByRole("link", { name: "Accedi" })).toBeNull();
+    expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/it"]);
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+    await user.keyboard("/{Control>}k{/Control}{Meta>}k{/Meta}");
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("has language and theme even before knowing who is there", () => {
@@ -59,8 +62,8 @@ describe("top bar", () => {
     await waitFor(() => expect(trigger).toHaveFocus());
   });
 
-  it("only administrators find the users in the menu", async () => {
-    mockApi({ signedIn: true, as: ADMIN_EMAIL });
+  it.each([ADMIN_EMAIL, SUPERADMIN_EMAIL])("only administrators find the users in the menu (%s)", async (as) => {
+    mockApi({ signedIn: true, as });
     const { user } = renderApp(<Navbar />);
     await user.click(await screen.findByRole("button", { name: /account di/ }));
     expect(await screen.findByRole("menuitem", { name: "Utenti" })).toHaveAttribute("href", "/it/admin/users");
@@ -158,9 +161,9 @@ describe("trending titles in the search dialog", () => {
   const trendingRequests = (server: ReturnType<typeof mockApi>) => server.sentTo("GET", "/catalog/trending").map(({ path }) => path);
 
   it("are asked for once, when the dialog opens, and stay there until something is typed", async () => {
-    const server = mockApi();
+    const server = mockApi({ signedIn: true });
     const { user } = renderApp(<Navbar />);
-    await screen.findByRole("link", { name: "Accedi" });
+    await screen.findByRole("button", { name: "DU, account di Demo" });
     expect(trendingRequests(server)).toEqual([]);
 
     await openSearch(user);
@@ -179,7 +182,7 @@ describe("trending titles in the search dialog", () => {
   });
 
   it("can be chosen with the arrow keys, sideways too", async () => {
-    mockApi();
+    mockApi({ signedIn: true });
     const { user } = renderApp(<Navbar />);
     await openSearch(user);
     const [first, second, third] = await screen.findAllByRole("option");
@@ -194,7 +197,7 @@ describe("trending titles in the search dialog", () => {
   });
 
   it("with text in the field, the arrow keys to the sides move its cursor", async () => {
-    mockApi();
+    mockApi({ signedIn: true });
     const { user } = renderApp(<Navbar />);
     await openSearch(user);
     await user.keyboard("matix{ArrowLeft}{ArrowLeft}r");
@@ -205,7 +208,7 @@ describe("trending titles in the search dialog", () => {
     ["do not arrive", () => problem("UPSTREAM_UNAVAILABLE")],
     ["are none", () => HttpResponse.json({ items: [], page: 1, totalPages: 0, totalItems: 0 })],
   ])("when they %s the search works without them", async (_case, answer) => {
-    const server = mockApi();
+    const server = mockApi({ signedIn: true });
     server.override(http.get("*/api/v1/catalog/trending", answer));
     const { user } = renderApp(<Navbar />);
     await openSearch(user);
@@ -219,7 +222,7 @@ describe("trending titles in the search dialog", () => {
 
 describe("search dialog", () => {
   it("finds titles while typing and opens the chosen one, all by keyboard", async () => {
-    const server = mockApi();
+    const server = mockApi({ signedIn: true });
     const { user } = renderApp(<Navbar />);
     await openSearch(user);
     await user.keyboard("matri");
@@ -236,7 +239,7 @@ describe("search dialog", () => {
   });
 
   it("does not count the people the server leaves out of the titles", async () => {
-    const server = mockApi();
+    const server = mockApi({ signedIn: true });
     server.override(
       http.get("*/api/v1/catalog/search", () => HttpResponse.json({ items: [], page: 1, totalPages: 1, totalItems: 3 })),
     );
@@ -247,7 +250,7 @@ describe("search dialog", () => {
   });
 
   it("Enter without a choice opens all the results", async () => {
-    mockApi();
+    mockApi({ signedIn: true });
     const { user } = renderApp(<Navbar />);
     await openSearch(user);
     await user.keyboard("  alien & co {Enter}");
@@ -255,7 +258,7 @@ describe("search dialog", () => {
   });
 
   it("shows at most eight titles", async () => {
-    mockApi();
+    mockApi({ signedIn: true });
     const { user } = renderApp(<Navbar />);
     await openSearch(user);
     await user.keyboard("e");
@@ -264,7 +267,7 @@ describe("search dialog", () => {
   });
 
   it("says when nothing is found", async () => {
-    mockApi();
+    mockApi({ signedIn: true });
     const { user } = renderApp(<Navbar />);
     await openSearch(user);
     await user.keyboard("zzz");
@@ -283,7 +286,7 @@ describe("search dialog", () => {
   });
 
   it("an error is announced and can be retried by keyboard, back in the field", async () => {
-    const server = mockApi();
+    const server = mockApi({ signedIn: true });
     let failures = 1;
     server.override(
       http.get("*/api/v1/catalog/search", () => (failures-- > 0 ? problem("RATE_LIMITED") : undefined)),
@@ -299,7 +302,7 @@ describe("search dialog", () => {
   });
 
   it.each(["{Meta>}k{/Meta}", "{Control>}k{/Control}"])("%s opens it from a field too, and closing gives focus back", async (keys) => {
-    mockApi();
+    mockApi({ signedIn: true });
     const { user } = renderApp(
       <>
         <Navbar />
@@ -318,7 +321,7 @@ describe("search dialog", () => {
   });
 
   it("opens from its button, which takes focus back", async () => {
-    mockApi();
+    mockApi({ signedIn: true });
     const { user } = renderApp(<Navbar />);
     const button = screen.getByRole("button", { name: "Cerca un titolo" });
     await user.click(button);
@@ -328,7 +331,7 @@ describe("search dialog", () => {
   });
 
   it("ignores the key events without a key that browsers send when they fill in a form", () => {
-    mockApi();
+    mockApi({ signedIn: true });
     renderApp(<Navbar />);
     const onError = vi.fn((event: ErrorEvent) => event.preventDefault());
     window.addEventListener("error", onError);
@@ -338,9 +341,9 @@ describe("search dialog", () => {
   });
 
   it("does not open over a menu", async () => {
-    mockApi();
+    mockApi({ signedIn: true });
     const { user } = renderApp(<Navbar />);
-    await user.click(await screen.findByRole("button", { name: "Lingua e tema" }));
+    await user.click(await screen.findByRole("button", { name: "DU, account di Demo" }));
     await screen.findByRole("menu");
     await user.keyboard("{Control>}k{/Control}");
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -378,15 +381,16 @@ describe("footer", () => {
     goTo(`/${locale}`);
     renderApp(<Footer year={2026} />, { locale });
     const footer = screen.getByRole("contentinfo");
-    expect(footer).toHaveTextContent("Ciolaflix 2.0");
+    expect(within(footer).getByText("Ciolaflix")).toBeInTheDocument();
+    expect(footer).not.toHaveTextContent("2.0");
     expect(within(footer).getByText(tagline)).toBeInTheDocument();
     expect(within(footer).getByText(rights)).toBeInTheDocument();
     expect(within(footer).getByText("Made with 💜 by Ciolaflix Team")).toBeInTheDocument();
   });
 
-  it.each(["/it/login", "/en/signup"])("is not on %s", (path) => {
-    goTo(path);
-    renderApp(<Footer year={2026} />, { locale: path.startsWith("/en") ? "en" : "it" });
+  it("is not on the login page", () => {
+    goTo("/it/login");
+    renderApp(<Footer year={2026} />);
     expect(screen.queryByRole("contentinfo")).toBeNull();
   });
 });

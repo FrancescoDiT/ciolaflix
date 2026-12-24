@@ -5,7 +5,6 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -34,10 +33,8 @@ class SecurityConfig {
     private static final String API = WebConfig.API_PREFIX;
 
     private static final RequestMatcher PUBLIC = new OrRequestMatcher(
-            route(null, "/actuator/health/**"),
-            route(null, API + "/auth/**"),
-            route(HttpMethod.GET, API + "/catalog/**"),
-            route(HttpMethod.GET, API + "/playback/**"));
+            route("/actuator/health/**"),
+            route(API + "/auth/**"));
 
     @Bean
     SecurityFilterChain api(HttpSecurity http, JsonMapper mapper, AccessTokenVerifier verifier,
@@ -50,7 +47,7 @@ class SecurityConfig {
                 .authorizeHttpRequests(requests -> requests
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(PUBLIC).permitAll()
-                        .requestMatchers(API + "/admin/**").hasRole(Role.ADMIN.name())
+                        .requestMatchers(API + "/admin/**").hasAnyRole(Role.ADMIN.name(), Role.SUPERADMIN.name())
                         .anyRequest().authenticated())
                 // By default every request with an access token, which Spring takes for a login, would replace the CSRF token
                 // and refuse the writes sent in the meantime
@@ -81,8 +78,8 @@ class SecurityConfig {
         };
     }
 
-    private static RequestMatcher route(HttpMethod method, String pattern) {
-        return PathPatternRequestMatcher.withDefaults().matcher(method, pattern);
+    private static RequestMatcher route(String pattern) {
+        return PathPatternRequestMatcher.withDefaults().matcher(pattern);
     }
 
     private static AuthenticationEntryPoint entryPoint(JsonMapper mapper) {

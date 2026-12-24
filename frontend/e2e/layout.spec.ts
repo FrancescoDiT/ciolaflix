@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, playerOf, signInAsAdmin, test } from "./fixtures";
+import { ADMIN, dropSession, expect, logIn, test } from "./fixtures";
 
 /** Addresses opened from now on, without the reloads of the same one. */
 function recordVisits(page: Page) {
@@ -60,6 +60,7 @@ test("the featured title changes with a drag that starts on its link, without op
   await page.goto("/it");
   const picker = page.getByRole("group", { name: "Titoli in evidenza" });
   const current = picker.locator("[aria-current=true]");
+  await expect(current).toBeVisible();
   const names = await picker.getByRole("button").evaluateAll((marks) => marks.map((mark) => mark.getAttribute("aria-label") ?? ""));
   const [last = "", lastButOne = ""] = names.reverse();
   const visits = recordVisits(page);
@@ -127,18 +128,17 @@ const TAGLINES = {
 };
 
 for (const locale of ["it", "en"] as const) {
-  test(`the original footer is on every page in ${locale}, except login and sign-up`, async ({ page }) => {
+  test(`the original footer is on every page in ${locale}, except the login`, async ({ page }) => {
     const footer = page.getByRole("contentinfo");
     for (const path of ["", "/movies", "/tv?genre=18", "/search?q=matrix", "/movies/27205", "/tv/1396?season=1&episode=1", "/nothing"]) {
       await page.goto(`/${locale}${path}`);
       await expect(footer, path).toContainText(TAGLINES[locale]);
       await expect(footer, path).toContainText("Made with 💜 by Ciolaflix Team");
     }
-    for (const path of ["/login", "/signup"]) {
-      await page.goto(`/${locale}${path}`);
-      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      await expect(footer, path).toHaveCount(0);
-    }
+    await dropSession(page);
+    await page.goto(`/${locale}/login`);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(footer).toHaveCount(0);
   });
 }
 
@@ -165,19 +165,53 @@ test.describe("on the narrowest phones", () => {
         "/movies/27205?play=1",
         "/tv/1396",
         "/tv/1396?season=1&episode=2",
-        "/login",
-        "/signup",
         "/nothing",
       ]) {
         await expectNoSidewaysScroll(page, `/${locale}${path}`);
       }
     });
 
-    test(`nor do the pages of the account in ${locale}`, async ({ page }) => {
-      await signInAsAdmin(page, "/");
-      for (const path of ["/profile", "/settings", "/admin/users"]) await expectNoSidewaysScroll(page, `/${locale}${path}`);
+    test.describe("for an administrator", () => {
+      test.use({ visitor: "admin" });
+
+      test(`nor do the pages of the account in ${locale}`, async ({ page }) => {
+        for (const path of ["/profile", "/settings", "/admin/users"]) await expectNoSidewaysScroll(page, `/${locale}${path}`);
+      });
+    });
+
+    test.describe("for a guest", () => {
+      test.use({ visitor: "guest" });
+
+      test(`nor does the login page in ${locale}`, async ({ page }) => {
+        await expectNoSidewaysScroll(page, `/${locale}/login`);
+        await expect(page.getByLabel("Email")).toBeVisible();
+      });
     });
   }
+
+  test.describe("the superadmin", () => {
+    test.use({ visitor: "superadmin" });
+
+    test("manages the users, with dialogs as wide as the screen allows", async ({ page }) => {
+      await expectNoSidewaysScroll(page, "/it/admin/users?q=demo");
+      const expectInside = async (role: "dialog" | "alertdialog" | "menu") => {
+        const box = await page.getByRole(role).boundingBox();
+        expect(box!.x).toBeGreaterThanOrEqual(0);
+        expect(box!.x + box!.width).toBeLessThanOrEqual(320);
+      };
+      await page.getByRole("button", { name: "Nuovo utente" }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await expectInside("dialog");
+      await page.getByRole("dialog").getByRole("button", { name: "Annulla" }).click();
+      for (const [action, role] of [["Modifica nome", "dialog"], ["Nuova password", "dialog"], ["Elimina", "alertdialog"]] as const) {
+        await page.getByRole("button", { name: "Azioni per Demo User" }).click();
+        await expectInside("menu");
+        await page.getByRole("menuitem", { name: action }).click();
+        await expectInside(role);
+        await page.getByRole("button", { name: "Annulla" }).click();
+      }
+    });
+  });
 });
 
 /** Words of the title that a line break has cut in two. */
@@ -207,6 +241,7 @@ for (const width of [320, 375]) {
       test(`no genre of ${section} has a word cut in two`, async ({ page }) => {
         await page.goto(section);
         const genres = page.getByRole("navigation", { name: /^Gen/ }).getByRole("link");
+        await expect(genres.first()).toBeVisible();
         const names = await genres.allTextContents();
         expect(names.length).toBeGreaterThan(15);
         // From one genre to the next the page stays, and so does the row of the links.
@@ -233,6 +268,7 @@ test("on touch screens the whole title of a card opens it, also where it runs un
   test.skip(!isMobile, "with a mouse the icons are on the image");
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/it/movies?genre=35");
+  await expect(page.locator("main li h3").first()).toBeVisible();
   const pressed = await page.locator("main li h3").evaluateAll((titles) =>
     titles.flatMap((title) => {
       const link = title.querySelector("a")!;
@@ -315,43 +351,18 @@ test.describe("on a phone held sideways", () => {
     expect(marks.y + marks.height).toBeLessThanOrEqual(bar.y);
   });
 
-  test("the title and its button are on the first screen, on the home page too", async ({ page }) => {
+  test("the title and what it offers are on the first screen, on the home page too", async ({ page }) => {
     for (const [path, level] of [["/it", 2], ["/it/movies/27205", 1]] as const) {
       await page.goto(path);
       const scene = page.getByRole(path === "/it" ? "region" : "article", { name: path === "/it" ? "In evidenza" : "Inception" });
+      const offer = path === "/it" ? scene.getByRole("link", { name: "Scopri di più" }) : scene.getByText("Non ancora disponibile");
       const bar = await navigation(page).boundingBox();
       expect(bar?.y, path).toBeGreaterThan(300);
-      for (const part of [scene.getByRole("heading", { level }), scene.getByRole("link", { name: /^(Guarda|Scopri di più)$/ })]) {
+      for (const part of [scene.getByRole("heading", { level }), offer]) {
         const box = await part.boundingBox();
         expect((box?.y ?? 0) + (box?.height ?? 390), path).toBeLessThanOrEqual(bar?.y ?? 0);
       }
     }
-  });
-
-  test("the whole player is on the screen, also when the phone is turned while it plays", async ({ page }) => {
-    const frame = page.locator("iframe");
-    const expectWhole = async () => {
-      // Not 1: positions can be fractions of a pixel.
-      await expect(frame).toBeInViewport({ ratio: 0.99 });
-      await expect(page.getByRole("link", { name: "Chiudi il player" })).toBeInViewport({ ratio: 0.99 });
-    };
-    await page.goto("/it/tv/1396");
-    await page.getByRole("link", { name: "Guarda S1:E1" }).click();
-    await playerOf(page).expectPlaying();
-    await expectWhole();
-    // The bar at the bottom would cover it: its links are in the top one, which has gone up with the page.
-    await expect(navigation(page)).toHaveCount(1);
-    await expect(navigation(page)).not.toBeInViewport();
-
-    await page.setViewportSize({ width: 390, height: 844 });
-    await expectWhole();
-    await page.evaluate(() => window.scrollTo(0, 500));
-    await page.setViewportSize({ width: 844, height: 390 });
-    await expectWhole();
-    await playerOf(page).expectPlaying();
-
-    await page.getByRole("link", { name: "Chiudi il player" }).click();
-    await expect(navigation(page)).toBeInViewport();
   });
 });
 
@@ -384,9 +395,14 @@ async function walk(page: Page) {
   throw new Error("The keyboard never gets to the end of the page.");
 }
 
-for (const path of ["/it", "/it/movies?genre=18"]) {
+for (const [path, sections] of [
+  ["/it", ["In evidenza questa settimana", "Di tendenza questa settimana", "Film di tendenza", "Serie TV di tendenza", "Serie TV per genere"]],
+  ["/it/movies?genre=18", ["Drammatico"]],
+] as const) {
   test(`in ${path} whatever takes the keyboard focus comes into view, clear of the bars`, async ({ page }) => {
     await page.goto(path);
+    // The page arrives in pieces: the keyboard would get to the end before the end is there.
+    for (const name of sections) await expect(page.getByRole("heading", { name, exact: true }).first()).toBeAttached();
     const stops = await walk(page);
     expect(stops.length).toBeGreaterThan(20);
     expect(stops.filter(({ isInView }) => !isInView)).toEqual([]);
@@ -408,12 +424,17 @@ async function expectAtTheTop(page: Page) {
   expect(positions).toEqual([0]);
 }
 
-for (const path of ["/profile", "/settings", "/admin/users"]) {
-  test(`after login ${path} opens at the top`, async ({ page }) => {
-    await signInAsAdmin(page, path);
-    await expectAtTheTop(page);
-  });
-}
+test.describe("after login", () => {
+  test.use({ visitor: "guest" });
+
+  for (const path of ["/profile", "/settings", "/admin/users"]) {
+    test(`${path} opens at the top`, async ({ page }) => {
+      await page.goto(`/it${path}`);
+      await logIn(page, ADMIN);
+      await expectAtTheTop(page);
+    });
+  }
+});
 
 test("the navigation leads to the top of another page", async ({ page }) => {
   await page.goto("/it");

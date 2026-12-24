@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { getPathname } from "@/i18n/navigation";
 import { api, csrf } from "@/lib/api/browser";
 import { ApiError, unwrap } from "@/lib/api/errors";
-import type { LoginRequest, SignupRequest, UserProfile } from "@/lib/api/types";
+import type { LoginRequest, UserProfile } from "@/lib/api/types";
 import { hardNavigate } from "@/lib/hard-navigate";
 import { queryKeys } from "@/lib/query-keys";
 import { useIsHydrated } from "@/lib/use-is-hydrated";
@@ -43,6 +43,19 @@ export function useSession(): Session {
   if (query.data === null) return { status: "guest", user: null };
   if (query.isError) return { status: "error", user: null, error: query.error, retry: () => void query.refetch() };
   return { status: "loading", user: null };
+}
+
+/**
+ * For the login page, where what is in memory is not enough. Pages send there also whoever has a session to renew, which only the
+ * browser can do: leading them back before the server has answered would bring them here again. The form waits for that answer, or
+ * for the first failure.
+ */
+export function useSessionCheck(): { isChecking: boolean; user: UserProfile | null } {
+  const { data, isError, isFetchedAfterMount, failureCount } = useQuery({ ...sessionQuery, refetchOnMount: "always" });
+  return {
+    isChecking: !isFetchedAfterMount && failureCount === 0,
+    user: isFetchedAfterMount && !isError ? (data ?? null) : null,
+  };
 }
 
 /** Saves the title for which a guest was sent to the login page, and says whether it worked. */
@@ -85,35 +98,23 @@ function useOpenSession() {
 }
 
 /**
- * Login or sign-up, unless another tab has logged in while this one still showed a guest. New cookies would replace those of that
- * tab, which would go on showing its user and would save into the account of this one. GuestOnly then leads on with the session
- * that is there. The question also waits for the first check of the page, whose "guest" would close the session just opened.
+ * Login, unless another tab has logged in while this one still showed a guest. New cookies would replace those of that tab, which
+ * would go on showing its user and would save into the account of this one. GuestOnly then leads on with the session that is there.
  */
-function useEnter<Body>(send: (body: Body) => Promise<UserProfile>) {
+export function useLogin() {
   const t = useTranslations("auth");
   const queryClient = useQueryClient();
   const openSession = useOpenSession();
   return useMutation({
-    mutationFn: async (body: Body) => {
+    mutationFn: async (body: LoginRequest) => {
       // If it fails it is not tried again: the login itself says if the server is not there.
       const current = await queryClient.fetchQuery({ ...sessionQuery, staleTime: 0, retry: false }).catch(() => null);
       if (current) toast.info(t("alreadyIn", { email: current.email }));
-      else await openSession(await send(body));
+      else await openSession(await unwrap(api.POST("/auth/login", { body, params: csrf })));
     },
     // What was sent does not stay in memory once the form is gone.
     gcTime: 0,
   });
-}
-
-export function useLogin() {
-  return useEnter((body: LoginRequest) => unwrap(api.POST("/auth/login", { body, params: csrf })));
-}
-
-export function useSignup() {
-  const locale = useLocale();
-  return useEnter((body: Omit<SignupRequest, "preferredLocale">) =>
-    unwrap(api.POST("/auth/signup", { body: { ...body, preferredLocale: locale }, params: csrf })),
-  );
 }
 
 export function useLogout() {

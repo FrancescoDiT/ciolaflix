@@ -2,8 +2,6 @@
 FROM node:24-alpine AS tmdb
 WORKDIR /app
 COPY e2e/tmdb.mjs ./
-COPY e2e/fixtures ./fixtures
-COPY frontend/src/mocks/sample.webm ./fixtures/sample.webm
 USER node
 HEALTHCHECK --interval=2s --timeout=2s --retries=10 CMD wget -q -O /dev/null http://127.0.0.1:4000/health || exit 1
 CMD ["node", "tmdb.mjs"]

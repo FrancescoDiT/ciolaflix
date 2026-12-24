@@ -8,11 +8,12 @@ import { onServer } from "@/test/on-server";
 import { renderApp } from "@/test/render";
 import SearchPage from "./page";
 
+vi.mock("next/headers", () => ({ cookies: async () => new Map() }));
 vi.mock("next-intl/server", async () => (await import("@/test/server-intl")).serverIntl);
 
 let server: ReturnType<typeof mockApi>;
 beforeEach(() => {
-  server = mockApi();
+  server = mockApi({ signedIn: true });
 });
 
 const open = async (search: Record<string, string> = {}) =>

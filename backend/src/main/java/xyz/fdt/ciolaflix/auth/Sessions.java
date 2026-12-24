@@ -87,6 +87,11 @@ class Sessions {
         sessions.closeOthers(userId, id);
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void closeAll(UUID userId) {
+        sessions.closeAll(userId);
+    }
+
     /** Closes them all and opens a new one of the same kind as {@code current}. */
     @Transactional(propagation = Propagation.MANDATORY)
     public OpenSession replaceAll(User user, UUID current) {

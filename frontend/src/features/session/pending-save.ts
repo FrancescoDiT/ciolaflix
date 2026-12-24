@@ -42,7 +42,7 @@ function readSave(next: string): string | null {
 
 const never = () => () => {};
 
-/** For the login and sign-up pages. It belongs to the page the guest came from: a login that leads elsewhere has another reason. */
+/** For the login page. It belongs to the page the guest came from: a login that leads elsewhere has another reason. */
 export function usePendingSave(): PendingSave | null {
   const next = safeNext(useSearchParams().get("next"));
   const text = useSyncExternalStore(never, () => readSave(next), () => null);

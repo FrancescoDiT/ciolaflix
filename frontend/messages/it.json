@@ -19,7 +19,6 @@
     "search": "Cerca",
     "preferences": "Lingua e tema",
     "login": "Accedi",
-    "signup": "Registrati",
     "account": "{initials}, account di {name}",
     "profile": "Il mio profilo",
     "settings": "Impostazioni",
@@ -40,9 +39,7 @@
   "footer": {
     "tagline": "La piattaforma streaming illegale come la 💩 ma bella come il ☀️.",
     "rights": "© {year} Ciolaflix. Tutti i diritti riservati.",
-    "madeBy": "Made with 💜 by Ciolaflix Team",
-    "tmdb": "This product uses the TMDB API but is not endorsed or certified by TMDB.",
-    "tmdbLogo": "The Movie Database (TMDB)"
+    "madeBy": "Made with 💜 by Ciolaflix Team"
   },
   "media": {
     "movie": "Film",
@@ -191,19 +188,8 @@
     "nextEpisode": "Episodio successivo, {episode}"
   },
   "player": {
-    "page": "Player video",
     "region": "Player: {title}",
     "close": "Chiudi il player",
-    "play": "Riproduci",
-    "pause": "Pausa",
-    "mute": "Disattiva l'audio",
-    "unmute": "Attiva l'audio",
-    "volume": "Volume",
-    "seek": "Posizione",
-    "seekValue": "{current} di {total}",
-    "onlyFromStart": "Questo video si può guardare solo dall'inizio.",
-    "fullscreen": "Schermo intero",
-    "exitFullscreen": "Esci da schermo intero",
     "loading": "Caricamento in corso",
     "resumeTitle": "Riprendi da {time}?",
     "resume": "Riprendi",
@@ -211,9 +197,6 @@
     "frame": "Video: {title}",
     "unavailableTitle": "Non ancora disponibile",
     "unavailableText": "Il video di questo titolo non è ancora stato aggiunto.",
-    "error": "Il video non si carica",
-    "errorText": "Controlla la connessione e riprova. Se ancora non si carica, il problema è nel video.",
-    "retry": "Riprova",
     "notStarted": "Il video non è ancora partito.",
     "reload": "Ricarica il video",
     "sessionEnded": "La sessione è scaduta: la posizione non viene più salvata.",
@@ -225,14 +208,11 @@
     "stay": "Resta qui",
     "stillWatching": "Stai ancora guardando?",
     "continue": "Continua",
-    "stop": "Basta così",
-    "replay": "Rivedi"
+    "stop": "Basta così"
   },
   "auth": {
     "loginTitle": "Che bello rivederti",
     "loginIntro": "Accedi per ritrovare le tue liste e riprendere la visione.",
-    "signupTitle": "Crea il tuo account",
-    "signupIntro": "Salva i titoli che ti interessano e riprendi la visione su ogni dispositivo.",
     "email": "Email",
     "password": "Password",
     "firstName": "Nome",
@@ -241,18 +221,9 @@
     "showPassword": "Mostra {field}",
     "passwordHint": "Almeno 8 caratteri.",
     "loginSubmit": "Accedi",
-    "signupSubmit": "Crea account",
-    "noAccount": "Non hai un account?",
-    "hasAccount": "Hai già un account?",
     "saveReason": {
-      "login": {
-        "favorites": "Accedi per salvare <b>{title}</b> nei preferiti.",
-        "watchlist": "Accedi per salvare <b>{title}</b> nella lista da vedere."
-      },
-      "signup": {
-        "favorites": "Registrati per salvare <b>{title}</b> nei preferiti.",
-        "watchlist": "Registrati per salvare <b>{title}</b> nella lista da vedere."
-      }
+      "favorites": "Accedi per salvare <b>{title}</b> nei preferiti.",
+      "watchlist": "Accedi per salvare <b>{title}</b> nella lista da vedere."
     },
     "saved": {
       "favorites": "{title} è nei tuoi preferiti.",
@@ -329,6 +300,7 @@
     "language": "Lingua",
     "createdAt": "Registrato il",
     "roles": {
+      "superadmin": "Superadmin",
       "admin": "Amministratore",
       "user": "Utente"
     },
@@ -336,7 +308,26 @@
     "emptyTitle": "Nessun utente trovato",
     "emptyText": "Prova con un altro nome o un'altra email.",
     "forbiddenTitle": "Accesso riservato",
-    "forbiddenText": "Questa pagina è solo per gli amministratori."
+    "forbiddenText": "Questa pagina è solo per gli amministratori.",
+    "cancel": "Annulla",
+    "create": "Nuovo utente",
+    "createText": "Il sito non invia email: comunica tu l'indirizzo e la password per accedere.",
+    "createSubmit": "Crea account",
+    "created": "Account di {name} creato.",
+    "actions": "Azioni",
+    "actionsFor": "Azioni per {name}",
+    "rename": "Modifica nome",
+    "renameSubmit": "Salva",
+    "renamed": "Nome salvato: {name}.",
+    "password": "Nuova password",
+    "passwordText": "{name} dovrà accedere di nuovo su tutti i dispositivi. Il sito non invia email: comunica tu la nuova password.",
+    "passwordSubmit": "Cambia password",
+    "passwordSet": "Password di {name} cambiata.",
+    "delete": "Elimina",
+    "deleteTitle": "Vuoi eliminare l'account di {name}?",
+    "deleteText": "Si cancellano l'account {email} e tutto quello che ha salvato. Non si può annullare.",
+    "deleteSubmit": "Elimina per sempre",
+    "deleted": "Account di {name} eliminato."
   },
   "notFound": {
     "title": "Pagina non trovata",

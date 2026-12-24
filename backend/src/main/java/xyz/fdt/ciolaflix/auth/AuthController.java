@@ -4,14 +4,12 @@ import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Optional;
 import java.util.stream.Stream;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.WebUtils;
 import xyz.fdt.ciolaflix.api.AuthApi;
 import xyz.fdt.ciolaflix.api.model.LoginRequest;
-import xyz.fdt.ciolaflix.api.model.SignupRequest;
 import xyz.fdt.ciolaflix.api.model.UserProfile;
 import xyz.fdt.ciolaflix.shared.CurrentUser;
 
@@ -43,19 +41,14 @@ class AuthController implements AuthApi {
     }
 
     @Override
-    public ResponseEntity<UserProfile> signup(String csrf, SignupRequest body) {
-        limiter.beforeSignup(request.getRemoteAddr());
-        return signedIn(HttpStatus.CREATED, auth.signup(body));
-    }
-
-    @Override
     public ResponseEntity<UserProfile> login(String csrf, LoginRequest body) {
         String ip = request.getRemoteAddr();
         String email = AuthService.normalize(body.getEmail());
         limiter.beforeLogin(ip, email);
         AuthService.SignedIn signedIn = auth.login(body);
         limiter.loginSucceeded(ip, email);
-        return signedIn(HttpStatus.OK, signedIn);
+        return ResponseEntity.ok().headers(cookies.open(signedIn.session()))
+                .body(UserMapper.toProfile(signedIn.user()));
     }
 
     @Override
@@ -72,11 +65,6 @@ class AuthController implements AuthApi {
                         cookie(CurrentUser.ACCESS_COOKIE).flatMap(accessTokens::sessionId))
                 .flatMap(Optional::stream).distinct().forEach(sessions::close);
         return ResponseEntity.noContent().headers(cookies.cleared()).build();
-    }
-
-    private ResponseEntity<UserProfile> signedIn(HttpStatus status, AuthService.SignedIn signedIn) {
-        return ResponseEntity.status(status).headers(cookies.open(signedIn.session()))
-                .body(UserMapper.toProfile(signedIn.user()));
     }
 
     private Optional<String> cookie(String name) {

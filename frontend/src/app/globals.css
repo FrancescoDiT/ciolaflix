@@ -229,6 +229,16 @@
   }
 }
 
+/*
+ * A pane for text over a field of dots, which show through it out of focus. More blur and the dots at rest disappear; less colour
+ * and the brightest ones, under the pointer, make the text hard to read. Text on it is never in the muted colour.
+ */
+@utility dots-glass {
+  background-color: color-mix(in srgb, var(--background) 50%, transparent);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+
 @utility page-gutter {
   padding-inline: var(--spacing-gutter);
 }

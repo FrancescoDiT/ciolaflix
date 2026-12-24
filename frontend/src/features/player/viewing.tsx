@@ -19,7 +19,6 @@ import { episodeLabel } from "@/lib/media-format";
 import { startFrom } from "@/lib/media-href";
 import { LoadingMark } from "./loading-mark";
 import { COUNTDOWN_SECONDS, NextEpisodeCard } from "./next-episode-card";
-import { canPlaySource } from "./playable-source";
 import type { PlayerProps } from "./player";
 import { playerAddress } from "./player-address";
 import { PlayerNotice } from "./player-notice";
@@ -86,7 +85,6 @@ function ViewingFrame({
   media,
   title,
   episode,
-  source,
   backdropPath,
   closeHref,
   next,
@@ -117,7 +115,7 @@ function ViewingFrame({
   /** The keyboard focus is in the card of the next episode. */
   const [isChoosing, setIsChoosing] = useState(false);
   const { isLeaving, goToNext, cancelNext } = useNextEpisode({ media, episode, next, onAdvance });
-  const canPlay = canPlaySource(source);
+  const canPlay = streamingOrigin() !== null;
   // From the address and not from the page: going forward to the player again brings back the page of before, which would start
   // over a second time. Read once, because it leaves the address as soon as it has been used.
   const address = useSearchParams();
@@ -132,8 +130,7 @@ function ViewingFrame({
 
   const { save, isFailing } = useProgressSaver(media, episode, step.name === "playing" ? step.startAt : null, isStartUnsure);
   usePlayerMessages(frameRef, (message) => {
-    const { event, currentTime, duration, video_id: videoId } = message;
-    if (videoId !== media.tmdbId) return;
+    const { event, currentTime, duration } = message;
     setFrame("working");
     if (event === "ended") setStage(isUnattended ? "unattended" : "ended");
     else setStage(duration - currentTime <= Math.min(ENDING_SECONDS, duration / 10) ? "ending" : "watching");
@@ -180,10 +177,6 @@ function ViewingFrame({
 
   const onLoad = () => {
     setFrame((current) => (current === "loading" ? "loaded" : current));
-    // The page in the frame keeps its keys and clicks to itself. It is null cross-origin or on a browser error page.
-    const page = streamingOrigin() ? null : frameRef.current?.contentDocument;
-    page?.addEventListener("pointerdown", onInteraction);
-    page?.addEventListener("keydown", onInteraction);
     // The keys of the player work when focus is inside it.
     if (document.activeElement === regionRef.current) frameRef.current?.focus({ preventScroll: true });
   };
@@ -240,10 +233,15 @@ function ViewingFrame({
     <>
       {noticeSlot ? createPortal(notice(), noticeSlot) : null}
       {/*
-        When it is narrow there is room below the video for the controls: PlayerControls moves them there at the same width. Without
-        a layer of its own, Chrome stops rounding the corners of the frame when a panel slides over it.
+        When it is narrow the message in the place of the video needs more height than a video. Without a layer of its own, Chrome
+        stops rounding the corners of the frame when a panel slides over it.
       */}
-      <div className="relative aspect-video overflow-hidden will-change-transform rounded-xl bg-black in-[:fullscreen]:rounded-none @max-[30rem]:aspect-auto @max-[30rem]:h-[calc(100cqw*9/16+5.5rem)] in-[:fullscreen]:aspect-auto in-[:fullscreen]:h-auto in-[:fullscreen]:flex-1">
+      <div
+        className={cn(
+          "relative aspect-video w-full shrink-0 overflow-hidden will-change-transform rounded-xl bg-black",
+          !canPlay && "@max-[30rem]:aspect-auto @max-[30rem]:h-[calc(100cqw*9/16+5.5rem)]",
+        )}
+      >
         {canPlay ? null : <PlayerNotice title={t("unavailableTitle")} text={t("unavailableText")} />}
         {canPlay && src ? (
           <iframe
@@ -254,10 +252,10 @@ function ViewingFrame({
             title={t("frame", { title })}
             allow="autoplay; fullscreen; picture-in-picture"
             onLoad={onLoad}
-            className="size-full border-0"
+            className="absolute inset-0 size-full border-0"
           />
         ) : null}
-        {/* Until the player page is there, with its own mark in the same place. */}
+        {/* Until the player page is there. */}
         {canPlay && frame === "loading" ? (
           <div className={cn("absolute inset-0", src && "pointer-events-none")}>
             <TmdbImage path={backdropPath} kind="backdrop" sizes="100vw" preload />
@@ -271,7 +269,7 @@ function ViewingFrame({
               />
             ) : (
               // When it is quick nobody has to see it.
-              <LoadingMark className="animate-in delay-300 duration-150 fade-in fill-mode-backwards @max-[30rem]:bottom-22 in-[:fullscreen]:bottom-0" />
+              <LoadingMark className="animate-in delay-300 duration-150 fade-in fill-mode-backwards @max-[30rem]:bottom-22" />
             )}
           </div>
         ) : null}

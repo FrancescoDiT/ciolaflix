@@ -39,7 +39,7 @@ import xyz.fdt.ciolaflix.support.IntegrationTest;
 @Import(ErrorsAndSecurityTest.Probes.class)
 class ErrorsAndSecurityTest extends IntegrationTest {
 
-    private static final String BASE = "/api/v1/catalog/probe";
+    private static final String BASE = "/api/v1/auth/probe";
 
     @MockitoSpyBean
     AccessTokenVerifier verifier;
@@ -93,9 +93,18 @@ class ErrorsAndSecurityTest extends IntegrationTest {
     @Test
     void everythingElseRequiresAuthentication() throws Exception {
         problem(mvc.perform(get("/api/v1/me")), 401, "UNAUTHENTICATED");
+        problem(mvc.perform(get("/api/v1/catalog/trending")), 401, "UNAUTHENTICATED");
+        problem(mvc.perform(get("/api/v1/missing-route")), 401, "UNAUTHENTICATED");
         problem(mvc.perform(get("/actuator/env")), 401, "UNAUTHENTICATED");
-        problem(mvc.perform(post(BASE + "/login").cookie(csrfCookie()).header("X-XSRF-TOKEN", token())), 401,
+        problem(mvc.perform(post("/api/v1/admin/users").cookie(csrfCookie()).header("X-XSRF-TOKEN", token())), 401,
                 "UNAUTHENTICATED");
+        mvc.perform(get("/actuator/health")).andExpect(status().isOk());
+    }
+
+    @Test
+    void thereIsNoSignUp() throws Exception {
+        problem(mvc.perform(post("/api/v1/auth/signup").cookie(csrfCookie()).header("X-XSRF-TOKEN", token())
+                .contentType(MediaType.APPLICATION_JSON).content("{}")), 404, "NOT_FOUND");
     }
 
     @Test

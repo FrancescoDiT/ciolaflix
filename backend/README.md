@@ -34,11 +34,8 @@ The service answers on `http://localhost:8080/api/v1`; its health is on `/actuat
 | `PORT` | no | Default `8080` |
 | `COOKIES_SECURE` | no | Default `true`. `false` only in development without HTTPS |
 | `ACCESS_TOKEN_TTL` | no | Default `15m` |
-| `SIGNUP_LIMIT_PER_IP` | no | Sign-ups per IP every 15 minutes, default `20` |
 | `TRUSTED_PROXIES` | no | Regular expression for the IPs of trusted reverse proxies, default loopback |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | no | First administrator, created at startup if the email is not registered. At least 12 characters |
-| `PLAYBACK_MANIFEST` | no | File listing the titles you hold rights to, see [`playback.example.yaml`](playback.example.yaml). Used only for the local player fallback when `NEXT_PUBLIC_STREAMING_DOMAIN` is empty |
-| `MEDIA_DOMAIN` | no | Domain of the storage that holds those files, without `https://`. Empty: the site itself |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | on the first start | The superadmin, created at startup if the email is not registered. At least 12 characters. An administrator who already has that email becomes the superadmin and keeps their password |
 
 ## Tests
 
@@ -69,17 +66,20 @@ least 30 seconds before forcing it to stop.
 | --- | --- |
 | `auth` | Accounts, sessions, refresh token rotation, attempt limits |
 | `profile` | User profile, password change, account deletion |
-| `admin` | User list, restricted to the `admin` role |
+| `admin` | User list and management, restricted to administrators |
 | `catalog` | TMDB client, cache and normalisation |
 | `library` | Favourites, watchlist, positions and "continue watching" |
-| `playback` | Authorised files for the local player fallback (unused when `NEXT_PUBLIC_STREAMING_DOMAIN` is set) |
 | `shared` | Errors, security and web configuration |
 
 ## Good to know
 
+- Only `/auth/**` and the health check answer without a session. There is no sign-up: administrators create the accounts.
+- Whoever creates, renames, deletes an account or sets its password must have a higher role (`Role.canManage`): an admin
+  acts on users, the superadmin on users and admins. The superadmin comes only from `ADMIN_EMAIL`. Changing that email adds
+  another superadmin: the previous one keeps the role until it is changed in the database.
 - Role and session are read from the database on every request, so changes take effect at once. An already registered user
   can only be promoted from the database: `update users set role = 'ADMIN' where email = '…'`. To sign someone out
-  everywhere, delete their rows from `sessions`.
+  everywhere, give them a new password or delete their rows from `sessions`.
 - `ciolaflix.security` logs the decisions about access, with the user id and the `traceId` of the request.
 - Applied migrations are never edited, comments included: Flyway checks them at startup.
 - Writes require the `X-XSRF-TOKEN` header with the value of the `XSRF-TOKEN` cookie, which comes from `GET /auth/csrf`.

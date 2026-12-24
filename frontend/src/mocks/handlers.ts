@@ -3,6 +3,7 @@ import type {
   AdminUser,
   AppLocale,
   ChangePasswordRequest,
+  CreateUserRequest,
   DeleteAccountRequest,
   ErrorCode,
   FieldError,
@@ -12,19 +13,20 @@ import type {
   MediaPage,
   MediaType,
   MovieDetail,
-  PlaybackSource,
   Problem,
   Progress,
   ProgressPage,
   SaveProgressRequest,
   SeasonDetail,
-  SignupRequest,
+  SetPasswordRequest,
   TvShowDetail,
   UpdateProfileRequest,
+  UpdateUserRequest,
   UserPage,
   UserProfile,
 } from "@/lib/api/types";
-import { ADMIN_EMAIL, ADMIN_PASSWORD, DEMO_EMAIL, DEMO_PASSWORD } from "./accounts";
+import { canManage, isAdmin } from "@/lib/roles";
+import { ADMIN_EMAIL, ADMIN_PASSWORD, DEMO_EMAIL, DEMO_PASSWORD, SUPERADMIN_EMAIL, SUPERADMIN_PASSWORD } from "./accounts";
 import {
   CAST,
   findTitle,
@@ -68,19 +70,32 @@ const FINISHED_RATIO = 0.95;
 const MAX_DURATION_SECONDS = 86_400;
 const API = "*/api/v1";
 
+const newAccount = ({ createdAt, ...profile }: AdminUser, password: string): Account => ({
+  profile,
+  password,
+  createdAt,
+  favorites: [],
+  watchlist: [],
+  positions: [],
+  removed: [],
+});
+
+const toAdminUser = ({ profile, createdAt }: Account): AdminUser => ({ ...profile, createdAt });
+
 export function createMockState(): MockState {
+  const shared = { lastName: "User", preferredLocale: "it" } as const;
   return {
     counter: 1,
     access: new Map(),
     refresh: new Map(),
     accounts: [
       {
-        password: DEMO_PASSWORD,
-        createdAt: "2026-12-01T10:00:00Z",
-        profile: { id: mockUserId(1), email: DEMO_EMAIL, firstName: "Demo", lastName: "User", preferredLocale: "it", role: "user" },
+        ...newAccount(
+          { ...shared, id: mockUserId(1), email: DEMO_EMAIL, firstName: "Demo", role: "user", createdAt: "2026-12-01T10:00:00Z" },
+          DEMO_PASSWORD,
+        ),
         favorites: [{ mediaType: "movie", tmdbId: 27205 }],
         watchlist: [{ mediaType: "tv", tmdbId: 1396 }],
-        removed: [],
         positions: [
           {
             mediaType: "movie", tmdbId: 27205, positionSeconds: 12, durationSeconds: 30,
@@ -92,15 +107,16 @@ export function createMockState(): MockState {
           },
         ],
       },
-      {
-        password: ADMIN_PASSWORD,
-        createdAt: "2026-12-02T10:00:00Z",
-        profile: { id: mockUserId(2), email: ADMIN_EMAIL, firstName: "Admin", lastName: "User", preferredLocale: "it", role: "admin" },
-        favorites: [],
-        watchlist: [],
-        positions: [],
-        removed: [],
-      },
+      newAccount(
+        { ...shared, id: mockUserId(2), email: ADMIN_EMAIL, firstName: "Admin", role: "admin", createdAt: "2026-12-02T10:00:00Z" },
+        ADMIN_PASSWORD,
+      ),
+      newAccount(
+        { ...shared, id: mockUserId(3), email: SUPERADMIN_EMAIL, firstName: "Super", role: "superadmin", createdAt: "2026-12-03T10:00:00Z" },
+        SUPERADMIN_PASSWORD,
+      ),
+      // Nobody logs in with these.
+      ...MOCK_USERS.map((user) => newAccount(user, crypto.randomUUID())),
     ],
   };
 }
@@ -232,6 +248,22 @@ export function createHandlers(state: MockState = createMockState()) {
       return run(account, info, new URL(info.request.url));
     };
 
+  const forAdmin = (run: Parameters<typeof forUser>[0]) =>
+    forUser((account, info, url) => (isAdmin(account.profile.role) ? run(account, info, url) : problem("FORBIDDEN")));
+
+  /** The routes on one account, which `run` receives in place of whoever is asking. */
+  const forManaged = (run: (account: Account, info: Info) => Response | Promise<Response>) =>
+    forAdmin((admin, info) => {
+      const account = state.accounts.find(({ profile }) => profile.id === info.params.userId);
+      if (!account) return problem("NOT_FOUND");
+      return canManage(admin.profile.role, account.profile.role) ? run(account, info) : problem("FORBIDDEN");
+    });
+
+  const removeAccount = (account: Account) => {
+    closeSessions(account.profile.id);
+    state.accounts = state.accounts.filter((other) => other !== account);
+  };
+
   const keyOf = (params: Info["params"]): MediaKey => ({
     mediaType: params.mediaType as MediaType,
     tmdbId: Number(params.tmdbId),
@@ -275,31 +307,6 @@ export function createHandlers(state: MockState = createMockState()) {
           headers: { "Set-Cookie": `XSRF-TOKEN=csrf-${state.counter++}; Path=/; SameSite=Lax` },
         }),
     ),
-    http.post(`${API}/auth/signup`, async ({ request }) => {
-      if (csrfRejected(request)) return problem("CSRF_INVALID");
-      const body = (await request.json()) as SignupRequest;
-      if (state.accounts.some((account) => account.profile.email === body.email.toLowerCase())) {
-        return problem("EMAIL_TAKEN");
-      }
-      const profile: UserProfile = {
-        id: mockUserId(state.accounts.length + 1),
-        email: body.email.toLowerCase(),
-        firstName: body.firstName,
-        lastName: body.lastName,
-        preferredLocale: body.preferredLocale ?? "it",
-        role: "user",
-      };
-      state.accounts.push({
-        profile,
-        password: body.password,
-        createdAt: new Date().toISOString(),
-        favorites: [],
-        watchlist: [],
-        positions: [],
-        removed: [],
-      });
-      return HttpResponse.json(profile, { status: 201, headers: sessionHeaders(profile.id) });
-    }),
     http.post(`${API}/auth/login`, async ({ request }) => {
       if (csrfRejected(request)) return problem("CSRF_INVALID");
       const body = (await request.json()) as LoginRequest;
@@ -354,87 +361,106 @@ export function createHandlers(state: MockState = createMockState()) {
     http.post(
       `${API}/me/deletion`,
       forUser(async (account, { request }) => {
-        if (account.profile.role === "admin") return problem("FORBIDDEN");
+        if (isAdmin(account.profile.role)) return problem("FORBIDDEN");
         const body = (await request.json()) as DeleteAccountRequest;
         if (body.password !== account.password) return problem("BAD_CREDENTIALS");
-        closeSessions(account.profile.id);
-        state.accounts = state.accounts.filter((other) => other !== account);
+        removeAccount(account);
         return noContent(expiredHeaders());
       }),
     ),
 
-    http.get(`${API}/catalog/trending`, ({ request }) => {
-      const url = new URL(request.url);
-      return HttpResponse.json(mediaPage(byType(url.searchParams.get("mediaType")), url));
-    }),
-    http.get(`${API}/catalog/collections/:collection`, ({ request, params }) => {
-      const url = new URL(request.url);
-      const offset = { popular: 0, "top-rated": 2, latest: 4 }[params.collection as string] ?? 0;
-      return HttpResponse.json(mediaPage(byType(url.searchParams.get("mediaType")), url, offset));
-    }),
-    http.get(`${API}/catalog/genres`, ({ request }) => {
-      const url = new URL(request.url);
-      return HttpResponse.json(mockGenres(localeOf(url), url.searchParams.get("mediaType") as MediaType));
-    }),
-    http.get(`${API}/catalog/discover`, ({ request }) => {
-      const url = new URL(request.url);
-      const genreId = Number(url.searchParams.get("genreId"));
-      const entries = byType(url.searchParams.get("mediaType")).filter((entry) => entry.genreIds.includes(genreId));
-      return HttpResponse.json(mediaPage(entries, url));
-    }),
-    http.get(`${API}/catalog/search`, ({ request }) => {
-      const url = new URL(request.url);
-      const query = (url.searchParams.get("q") ?? "").toLowerCase();
-      if (query === "error502") return problem("UPSTREAM_UNAVAILABLE");
-      const entries = TITLES.filter((entry) =>
-        Object.values(entry.title).some((title) => title.toLowerCase().includes(query)),
-      );
-      return HttpResponse.json(mediaPage(entries, url, 0, 1));
-    }),
-    http.get(`${API}/catalog/movies/:tmdbId`, ({ request, params }) => {
-      const locale = localeOf(new URL(request.url));
-      const entry = findTitle("movie", Number(params.tmdbId));
-      if (!entry) return problem("NOT_FOUND");
-      const bare = entry.genreIds.length === 0;
-      const body: MovieDetail = {
-        media: toSummary(entry, locale),
-        genres: mockGenres(locale, "movie").filter((genre) => entry.genreIds.includes(genre.id)),
-        runtimeMinutes: entry.runtimeMinutes,
-        directors: entry.people,
-        cast: bare ? [] : CAST,
-        similar: bare
-          ? []
-          : byType("movie").filter((other) => other !== entry).map((other) => toSummary(other, locale)),
-      };
-      return HttpResponse.json(body);
-    }),
-    http.get(`${API}/catalog/tv/:tmdbId`, ({ request, params }) => {
-      const locale = localeOf(new URL(request.url));
-      const entry = findTitle("tv", Number(params.tmdbId));
-      if (!entry) return problem("NOT_FOUND");
-      const body: TvShowDetail = {
-        media: toSummary(entry, locale),
-        genres: mockGenres(locale, "tv").filter((genre) => entry.genreIds.includes(genre.id)),
-        creators: entry.people,
-        cast: CAST,
-        seasons: SEASONS[locale],
-        numberOfSeasons: SEASONS.en.filter(({ seasonNumber }) => seasonNumber > 0).length,
-        numberOfEpisodes: SEASONS.en.reduce((total, season) => total + (season.seasonNumber > 0 ? season.episodeCount : 0), 0),
-        similar: byType("tv").filter((other) => other !== entry).map((other) => toSummary(other, locale)),
-      };
-      return HttpResponse.json(body);
-    }),
-    http.get(`${API}/catalog/tv/:tmdbId/seasons/:seasonNumber`, ({ request, params }) => {
-      const locale = localeOf(new URL(request.url));
-      const season = SEASONS[locale].find((entry) => entry.seasonNumber === Number(params.seasonNumber));
-      if (!season || !findTitle("tv", Number(params.tmdbId))) return problem("NOT_FOUND");
-      const body: SeasonDetail = {
-        seasonNumber: season.seasonNumber,
-        name: season.name,
-        episodes: mockEpisodes(locale, season.seasonNumber, Number(params.tmdbId)),
-      };
-      return HttpResponse.json(body);
-    }),
+    // The catalogue too is only for whoever has logged in.
+    http.get(
+      `${API}/catalog/trending`,
+      forUser((_account, _info, url) => {
+        return HttpResponse.json(mediaPage(byType(url.searchParams.get("mediaType")), url));
+      }),
+    ),
+    http.get(
+      `${API}/catalog/collections/:collection`,
+      forUser((_account, { params }, url) => {
+        const offset = { popular: 0, "top-rated": 2, latest: 4 }[params.collection as string] ?? 0;
+        return HttpResponse.json(mediaPage(byType(url.searchParams.get("mediaType")), url, offset));
+      }),
+    ),
+    http.get(
+      `${API}/catalog/genres`,
+      forUser((_account, _info, url) => {
+        return HttpResponse.json(mockGenres(localeOf(url), url.searchParams.get("mediaType") as MediaType));
+      }),
+    ),
+    http.get(
+      `${API}/catalog/discover`,
+      forUser((_account, _info, url) => {
+        const genreId = Number(url.searchParams.get("genreId"));
+        const entries = byType(url.searchParams.get("mediaType")).filter((entry) => entry.genreIds.includes(genreId));
+        return HttpResponse.json(mediaPage(entries, url));
+      }),
+    ),
+    http.get(
+      `${API}/catalog/search`,
+      forUser((_account, _info, url) => {
+        const query = (url.searchParams.get("q") ?? "").toLowerCase();
+        if (query === "error502") return problem("UPSTREAM_UNAVAILABLE");
+        const entries = TITLES.filter((entry) =>
+          Object.values(entry.title).some((title) => title.toLowerCase().includes(query)),
+        );
+        return HttpResponse.json(mediaPage(entries, url, 0, 1));
+      }),
+    ),
+    http.get(
+      `${API}/catalog/movies/:tmdbId`,
+      forUser((_account, { params }, url) => {
+        const locale = localeOf(url);
+        const entry = findTitle("movie", Number(params.tmdbId));
+        if (!entry) return problem("NOT_FOUND");
+        const bare = entry.genreIds.length === 0;
+        const body: MovieDetail = {
+          media: toSummary(entry, locale),
+          genres: mockGenres(locale, "movie").filter((genre) => entry.genreIds.includes(genre.id)),
+          runtimeMinutes: entry.runtimeMinutes,
+          directors: entry.people,
+          cast: bare ? [] : CAST,
+          similar: bare
+            ? []
+            : byType("movie").filter((other) => other !== entry).map((other) => toSummary(other, locale)),
+        };
+        return HttpResponse.json(body);
+      }),
+    ),
+    http.get(
+      `${API}/catalog/tv/:tmdbId`,
+      forUser((_account, { params }, url) => {
+        const locale = localeOf(url);
+        const entry = findTitle("tv", Number(params.tmdbId));
+        if (!entry) return problem("NOT_FOUND");
+        const body: TvShowDetail = {
+          media: toSummary(entry, locale),
+          genres: mockGenres(locale, "tv").filter((genre) => entry.genreIds.includes(genre.id)),
+          creators: entry.people,
+          cast: CAST,
+          seasons: SEASONS[locale],
+          numberOfSeasons: SEASONS.en.filter(({ seasonNumber }) => seasonNumber > 0).length,
+          numberOfEpisodes: SEASONS.en.reduce((total, season) => total + (season.seasonNumber > 0 ? season.episodeCount : 0), 0),
+          similar: byType("tv").filter((other) => other !== entry).map((other) => toSummary(other, locale)),
+        };
+        return HttpResponse.json(body);
+      }),
+    ),
+    http.get(
+      `${API}/catalog/tv/:tmdbId/seasons/:seasonNumber`,
+      forUser((_account, { params }, url) => {
+        const locale = localeOf(url);
+        const season = SEASONS[locale].find((entry) => entry.seasonNumber === Number(params.seasonNumber));
+        if (!season || !findTitle("tv", Number(params.tmdbId))) return problem("NOT_FOUND");
+        const body: SeasonDetail = {
+          seasonNumber: season.seasonNumber,
+          name: season.name,
+          episodes: mockEpisodes(locale, season.seasonNumber, Number(params.tmdbId)),
+        };
+        return HttpResponse.json(body);
+      }),
+    ),
 
     http.get(
       `${API}/me/library/status`,
@@ -522,13 +548,12 @@ export function createHandlers(state: MockState = createMockState()) {
 
     http.get(
       `${API}/admin/users`,
-      forUser((account, _info, url) => {
-        if (account.profile.role !== "admin") return problem("FORBIDDEN");
+      forAdmin((_admin, _info, url) => {
         const query = (url.searchParams.get("q") ?? "").toLowerCase();
-        const registered: AdminUser[] = state.accounts.map(({ profile, createdAt }) => ({ ...profile, createdAt }));
-        const found = [...registered.reverse(), ...MOCK_USERS].filter((entry) =>
-          [entry.email, entry.firstName, entry.lastName].some((text) => text.toLowerCase().includes(query)),
-        );
+        const found = state.accounts
+          .map(toAdminUser)
+          .filter((entry) => [entry.email, entry.firstName, entry.lastName].some((text) => text.toLowerCase().includes(query)))
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
         const page = pageOf(url);
         const body: UserPage = {
           items: found.slice((page - 1) * USERS_PER_PAGE, page * USERS_PER_PAGE),
@@ -539,16 +564,42 @@ export function createHandlers(state: MockState = createMockState()) {
         return HttpResponse.json(body);
       }),
     ),
-
-    http.get(`${API}/playback/:mediaType/:tmdbId`, ({ request, params }) => {
-      const url = new URL(request.url);
-      const id = Number(params.tmdbId);
-      // One movie, a show with only its first season, and one with all of them.
-      const hasFile = id === 27205 || id === 1399 || (id === 1396 && url.searchParams.get("seasonNumber") === "1");
-      const body: PlaybackSource = hasFile
-        ? { kind: "mp4", url: "/api/v1/mock-media/sample" }
-        : { kind: "none", url: null };
-      return HttpResponse.json(body);
-    }),
+    http.post(
+      `${API}/admin/users`,
+      forAdmin(async (admin, { request }) => {
+        const { password, role = "user", preferredLocale = "it", ...body } = (await request.json()) as CreateUserRequest;
+        if (!canManage(admin.profile.role, role)) return problem("FORBIDDEN");
+        const email = body.email.toLowerCase();
+        if (state.accounts.some(({ profile }) => profile.email === email)) return problem("EMAIL_TAKEN");
+        const account = newAccount(
+          { ...body, id: crypto.randomUUID(), email, role, preferredLocale, createdAt: new Date().toISOString() },
+          password,
+        );
+        state.accounts.push(account);
+        return HttpResponse.json(toAdminUser(account), { status: 201 });
+      }),
+    ),
+    http.patch(
+      `${API}/admin/users/:userId`,
+      forManaged(async (account, { request }) => {
+        Object.assign(account.profile, (await request.json()) as UpdateUserRequest);
+        return HttpResponse.json(toAdminUser(account));
+      }),
+    ),
+    http.put(
+      `${API}/admin/users/:userId/password`,
+      forManaged(async (account, { request }) => {
+        account.password = ((await request.json()) as SetPasswordRequest).password;
+        closeSessions(account.profile.id);
+        return noContent();
+      }),
+    ),
+    http.delete(
+      `${API}/admin/users/:userId`,
+      forManaged((account) => {
+        removeAccount(account);
+        return noContent();
+      }),
+    ),
   ];
 }

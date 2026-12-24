@@ -32,7 +32,7 @@ export function PageHeader({ title, isCompact = false, intro, mediaType, figure,
       ) : (
         <FittedTitle as="h1" isPageTitle title={title} className="max-w-[36rem] sm:max-w-[60rem] short:max-w-[22rem] sm:short:max-w-[36rem]" />
       )}
-      {intro ? <p className="mt-3 max-w-xl text-lg text-pretty text-muted-foreground">{intro}</p> : null}
+      {intro ? <p className={cn("mt-3 max-w-xl text-lg text-pretty", !figure && "text-muted-foreground")}>{intro}</p> : null}
       {children}
     </>
   );
@@ -50,7 +50,7 @@ export function PageHeader({ title, isCompact = false, intro, mediaType, figure,
       {figure ? (
         <>
           <DotGrid figure={figure} />
-          <div data-dots="clear">{heading}</div>
+          <div className="dots-glass rounded-2xl p-4 sm:p-6 short:p-4">{heading}</div>
           <div data-dots="figure" className="hidden h-full w-80 lg:block" />
         </>
       ) : (

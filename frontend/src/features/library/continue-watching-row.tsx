@@ -9,8 +9,8 @@ import { useSession } from "@/features/session/use-session";
 import { api } from "@/lib/api/browser";
 import { unwrap } from "@/lib/api/errors";
 import type { AppLocale, ProgressPage } from "@/lib/api/types";
+import { streamingOrigin } from "@/lib/csp";
 import { queryKeys } from "@/lib/query-keys";
-import { hasVideo } from "./has-video";
 import { ProgressCard } from "./progress-card";
 import { rememberProgress } from "./progress-hint";
 import { useWithoutRemoved } from "./removed-progress";
@@ -54,16 +54,9 @@ function useResumable() {
   });
 }
 
-/**
- * Leaves out the shows whose next episode has no video yet: there is nothing to continue. They come back with it, as a show does
- * when its next episode airs.
- */
+/** Without an external player, leaves out the shows whose next episode has yet to start: there is nothing to continue. */
 async function getResumable(locale: AppLocale): Promise<ProgressPage> {
   const page = await unwrap(api.GET("/me/progress", { params: { query: { locale, page: 1 } } }));
-  const canPlay = await Promise.all(
-    page.items.map(({ progress: { status, tmdbId, seasonNumber, episodeNumber } }) =>
-      status !== "next_up" || seasonNumber === null || episodeNumber === null || hasVideo(tmdbId, { seasonNumber, episodeNumber }),
-    ),
-  );
-  return { ...page, items: page.items.filter((_, index) => canPlay[index]) };
+  if (streamingOrigin() !== null) return page;
+  return { ...page, items: page.items.filter(({ progress }) => progress.status !== "next_up") };
 }

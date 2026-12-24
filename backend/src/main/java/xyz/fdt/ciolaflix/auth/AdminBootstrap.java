@@ -8,8 +8,8 @@ import org.springframework.stereotype.Component;
 import xyz.fdt.ciolaflix.shared.Role;
 
 /**
- * Creates the first administrator. This happens before the server accepts requests, so nobody can sign up first with
- * that email.
+ * The account of ADMIN_EMAIL is the superadmin: the only one that no other account creates, so without it a new
+ * installation has nobody who can sign in.
  */
 @Component
 class AdminBootstrap implements SmartInitializingSingleton {
@@ -47,9 +47,12 @@ class AdminBootstrap implements SmartInitializingSingleton {
                 throw new IllegalStateException("ADMIN_EMAIL must be an email address and ADMIN_PASSWORD must have at "
                         + "least " + MIN_PASSWORD + " characters");
             }
-            auth.createAdmin(credentials.email(), credentials.password());
-            log.info("First administrator created");
-        } else if (existing.getRole() != Role.ADMIN) {
+            auth.createSuperadmin(credentials.email(), credentials.password());
+            log.info("Superadmin created");
+        } else if (existing.getRole() == Role.ADMIN) {
+            auth.promoteToSuperadmin(existing);
+            log.info("The administrator of ADMIN_EMAIL is now the superadmin");
+        } else if (existing.getRole() == Role.USER) {
             log.warn("ADMIN_EMAIL belongs to a regular user, who has not been promoted");
         }
     }

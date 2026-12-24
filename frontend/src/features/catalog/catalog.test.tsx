@@ -1,6 +1,6 @@
 import { screen, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw/http";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import HomePage from "@/app/[locale]/page";
 import { getTrending, searchCatalog } from "@/lib/api/server";
 import { problem } from "@/mocks/handlers";
@@ -16,15 +16,17 @@ import { loadGenres } from "./load-genres";
 import { MediaGridSection } from "./media-grid-section";
 import { MediaRowSection } from "./media-row-section";
 
-vi.mock("next/headers", () => ({ cookies: async () => new Map() }));
+const cookies = new Map<string, { value: string }>();
+vi.mock("next/headers", () => ({ cookies: async () => cookies }));
 vi.mock("next-intl/server", async () => (await import("@/test/server-intl")).serverIntl);
 
 let server: ReturnType<typeof mockApi>;
 beforeEach(() => {
-  server = mockApi();
+  server = mockApi({ signedIn: true });
   // No genre gets close to the screen.
   vi.stubGlobal("IntersectionObserver", class { observe() {} disconnect() {} });
 });
+afterEach(() => vi.unstubAllEnvs());
 const catalogRequests = () => new Set(server.sent.map(({ path }) => path).filter((path) => path.startsWith("/catalog")));
 
 it("the home page asks for the three trending lists, the genres and the featured titles, each once", async () => {
@@ -40,13 +42,6 @@ it("the home page asks for the three trending lists, the genres and the featured
     "/catalog/trending",
     "/catalog/tv/1399",
     "/catalog/tv/66732",
-  ]);
-  expect(server.sent.map(({ path }) => path).filter((path) => path.startsWith("/playback")).sort()).toEqual([
-    "/playback/movie/157336",
-    "/playback/movie/27205",
-    "/playback/movie/603",
-    "/playback/tv/1399?seasonNumber=1&episodeNumber=1",
-    "/playback/tv/66732?seasonNumber=1&episodeNumber=1",
   ]);
 });
 
@@ -76,19 +71,25 @@ it("the rows do not repeat the featured titles, unless too few others remain", a
   expect((await getOtherTrending("it")).items).toHaveLength(12);
 });
 
-it("the featured titles say how long they are, and which ones have a video", async () => {
+it("the featured titles say how long they are, and can be watched with an external player", async () => {
+  vi.stubEnv("NEXT_PUBLIC_STREAMING_DOMAIN", "player.example.org");
   renderApp(await FeaturedHero());
   const scene = (title: string) => within(screen.getByRole("group", { name: title }));
   expect(scene("Interstellar").getByText("2h 49m")).toBeInTheDocument();
-  expect(scene("Interstellar").queryByText("Guarda")).not.toBeInTheDocument();
+  expect(scene("Interstellar").getByText("Guarda")).toBeInTheDocument();
   expect(scene("Il Trono di Spade").getByText("2 Stagioni")).toBeInTheDocument();
   expect(scene("Il Trono di Spade").getByText("Guarda S1:E1")).toBeInTheDocument();
-  expect(scene("Inception").getByText("Guarda")).toBeInTheDocument();
+});
+
+it("without an external player no featured title can be watched", async () => {
+  vi.stubEnv("NEXT_PUBLIC_STREAMING_DOMAIN", "");
+  renderApp(await FeaturedHero());
+  expect(screen.getAllByText("Scopri di più")).toHaveLength(5);
+  expect(screen.queryByText(/^Guarda/)).not.toBeInTheDocument();
 });
 
 it("the featured titles are there also when nothing more is known about them", async () => {
   server.override(
-    http.get("*/api/v1/playback/:mediaType/:tmdbId", () => problem("INTERNAL")),
     http.get("*/api/v1/catalog/:section/:tmdbId", ({ params }) => (params.section === "collections" ? undefined : problem("UPSTREAM_UNAVAILABLE"))),
   );
   renderApp(await FeaturedHero());
@@ -223,8 +224,19 @@ it.each([
   expect(screen.getByRole("heading", { level: 1, name: "In evidenza questa settimana" })).toBeInTheDocument();
 });
 
-it("server calls to the catalogue carry no cookies", async () => {
-  document.cookie = "XSRF-TOKEN=secret; Path=/";
-  await getTrending("it");
-  expect(server.sent[0]?.headers.has("Cookie")).toBe(false);
+describe("server calls to the catalogue", () => {
+  afterEach(() => cookies.clear());
+
+  it("carry the session of whoever opens the page, and no other cookie", async () => {
+    cookies.set("ciolaflix_access", { value: "access-test" }).set("NEXT_LOCALE", { value: "it" });
+    await getTrending("it");
+    expect(server.sent[0]?.headers.get("Cookie")).toBe("ciolaflix_access=access-test");
+  });
+
+  it("are not kept for the next reader, who may not have logged in", async () => {
+    const request = vi.spyOn(globalThis, "fetch");
+    await getTrending("it");
+    await loadGenres("it", "movie");
+    expect(request.mock.calls.map(([, options]) => options?.cache)).toEqual(["no-store", "no-store"]);
+  });
 });

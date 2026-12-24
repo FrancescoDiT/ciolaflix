@@ -29,14 +29,19 @@ class ContractTest extends IntegrationTest {
     private Map<String, Call> calls() {
         Map<String, Call> calls = new LinkedHashMap<>();
         calls.put("getCsrf", c -> c.get("/auth/csrf"));
-        calls.put("signup", c -> c.post("/auth/signup", """
-                {"email":"ada@example.com","password":"correct horse","firstName":"Ada","lastName":"Rossi"}"""));
         calls.put("login", c -> {
+            c.signedUp("ada@example.com");
             jdbc.update("update users set role = 'ADMIN'");
             return c.post("/auth/login", """
                     {"email":"ada@example.com","password":"correct horse"}""");
         });
+        calls.put("createUser", c -> c.post("/admin/users", """
+                {"email":"eve@example.com","password":"correct horse","firstName":"Eve","lastName":"Bianchi"}"""));
         calls.put("getUsers", c -> c.get("/admin/users"));
+        calls.put("updateUser", c -> c.patch("/admin/users/" + eve(), "{\"firstName\":\"Eva\"}"));
+        calls.put("setUserPassword", c -> c.put("/admin/users/" + eve() + "/password", """
+                {"password":"battery staple"}"""));
+        calls.put("deleteUser", c -> c.delete("/admin/users/" + eve()));
         calls.put("refreshSession", c -> c.post("/auth/refresh", null));
         calls.put("getMe", c -> c.get("/me"));
         calls.put("updateMe", c -> c.patch("/me", "{\"preferredLocale\":\"en\"}"));
@@ -61,7 +66,6 @@ class ContractTest extends IntegrationTest {
         calls.put("removeFavorite", c -> c.delete("/me/favorites/movie/1"));
         calls.put("removeFromWatchlist", c -> c.delete("/me/watchlist/tv/1"));
         calls.put("deleteProgress", c -> c.delete("/me/progress/tv/1"));
-        calls.put("getPlayback", c -> c.get("/playback/movie/1"));
         calls.put("changePassword", c -> c.put("/me/password", """
                 {"currentPassword":"correct horse","newPassword":"battery staple"}"""));
         calls.put("closeOtherSessions", c -> c.delete("/me/sessions/others"));
@@ -71,6 +75,10 @@ class ContractTest extends IntegrationTest {
             return c.post("/me/deletion", "{\"password\":\"battery staple\"}");
         });
         return calls;
+    }
+
+    private String eve() {
+        return jdbc.queryForObject("select id from users where email = 'eve@example.com'", String.class);
     }
 
     @Test

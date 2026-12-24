@@ -15,6 +15,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import xyz.fdt.ciolaflix.api.model.Locale;
 import xyz.fdt.ciolaflix.api.model.MediaKey;
@@ -42,8 +43,18 @@ class CatalogTest extends IntegrationTest {
     ApiClient client;
 
     @BeforeEach
-    void newClient() {
-        client = new ApiClient(mvc);
+    void newClient() throws Exception {
+        client = new ApiClient(mvc).signedUp("ada@example.com");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/catalog/trending", "/catalog/collections/popular?mediaType=movie",
+        "/catalog/genres?mediaType=movie", "/catalog/discover?mediaType=movie&genreId=1", "/catalog/search?q=x",
+        "/catalog/movies/603", "/catalog/tv/1", "/catalog/tv/1/seasons/1"})
+    void nothingIsShownWithoutASession(String path) throws Exception {
+        new ApiClient(mvc).get(path).andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+        assertThat(TmdbStub.requests()).isZero();
     }
 
     @ParameterizedTest

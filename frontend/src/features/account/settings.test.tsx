@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import { AccountMenu } from "@/components/layout/account-menu";
 import { useSavedList } from "@/features/library/use-library";
 import { queryKeys } from "@/lib/query-keys";
-import { ADMIN_EMAIL, DEMO_EMAIL, DEMO_PASSWORD } from "@/mocks/accounts";
+import { ADMIN_EMAIL, DEMO_EMAIL, DEMO_PASSWORD, SUPERADMIN_EMAIL } from "@/mocks/accounts";
 import { problem } from "@/mocks/handlers";
 import { mockApi } from "@/test/api";
 import { goTo, navigation } from "@/test/navigation";
@@ -319,16 +319,16 @@ describe("account deletion", () => {
     return dialog;
   }
 
-  it("leaves a guest on the home page, with no personal data in memory", async () => {
+  it("leaves the page as a guest, with no personal data in memory", async () => {
     const { server, user } = await open();
     await waitFor(() => expect(client.getQueriesData({ queryKey: queryKeys.savedLists("favorites") })[0]?.[1]).toBeDefined());
     // The requests already sent are personal data too.
     await rename(user, "Grace");
     await confirm(user, DEMO_PASSWORD);
     expect(await screen.findByText("Il tuo account è stato eliminato.")).toBeInTheDocument();
-    expect(server.state.accounts.map(({ profile }) => profile.email)).toEqual([ADMIN_EMAIL]);
+    expect(server.state.accounts.map(({ profile }) => profile.email)).not.toContain(DEMO_EMAIL);
 
-    // Only to the home page: ProtectedPage must not lead to the login page.
+    // Only to the home page: ProtectedPage must not lead to the login page, which would then come back to the settings.
     expect(navigation.router.replace.mock.calls.map(([href]) => href)).toEqual(["/it"]);
     expect(await screen.findByRole("button", { name: "Lingua e tema" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Impostazioni" })).toBeNull();
@@ -347,7 +347,7 @@ describe("account deletion", () => {
     await waitFor(() =>
       expect(within(dialog).getByLabelText("Password")).toHaveAccessibleDescription("La password non è corretta. Controllala e riprova."),
     );
-    expect(server.state.accounts).toHaveLength(2);
+    expect(server.state.accounts[0]?.profile.email).toBe(DEMO_EMAIL);
     expect(server.sentTo("POST", "/auth/refresh")).toHaveLength(0);
     expect(client.getQueryData(queryKeys.session)).toMatchObject({ email: DEMO_EMAIL });
     expect(navigation.router.replace).not.toHaveBeenCalled();
@@ -389,8 +389,8 @@ describe("account deletion", () => {
     expect(server.sentTo("POST", "/me/deletion")).toHaveLength(0);
   });
 
-  it("is not offered to administrators", async () => {
-    await open({ as: ADMIN_EMAIL });
+  it.each([ADMIN_EMAIL, SUPERADMIN_EMAIL])("is not offered to administrators (%s)", async (as) => {
+    await open({ as });
     expect(screen.getByRole("heading", { name: "Altri dispositivi" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Elimina l'account" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Elimina l'account" })).toBeNull();

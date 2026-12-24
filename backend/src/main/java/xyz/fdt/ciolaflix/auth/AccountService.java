@@ -49,7 +49,7 @@ public class AccountService {
 
     public void delete(CurrentUser me, String password) {
         User user = find(me);
-        if (user.getRole() == Role.ADMIN) {
+        if (user.getRole() != Role.USER) {
             SecurityLog.denied("Account deletion", user.getId());
             throw new ApiException(HttpStatus.FORBIDDEN, ErrorCode.FORBIDDEN,
                     "Administrators cannot delete their own account");

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contentSecurityPolicy } from "./csp";
-import { nonNegativeInt, pageParam, positiveInt } from "./params";
+import { pageParam, positiveInt } from "./params";
 import { formatClock, progressPercent } from "./time";
 
 describe("address parameters", () => {
@@ -15,8 +14,7 @@ describe("address parameters", () => {
     [["2", "7"], 2],
   ])("page %j becomes %i", (value, expected) => expect(pageParam(value)).toBe(expected));
 
-  it("season zero is valid, genre zero is not", () => {
-    expect(nonNegativeInt("0")).toBe(0);
+  it("genre zero is not valid", () => {
     expect(positiveInt("0")).toBeUndefined();
   });
 });
@@ -34,13 +32,4 @@ describe("times", () => {
     expect(progressPercent(50, 30)).toBe(100);
     expect(progressPercent(5, 0)).toBe(0);
   });
-});
-
-it("an invalid origin cannot add directives to the policy", () => {
-  const policy = contentSecurityPolicy({
-    nonce: "n",
-    mediaOrigins: "https://media.example.com *; script-src https://evil.example.com/x",
-  });
-  expect(policy).toContain("media-src 'self' blob: https://media.example.com;");
-  expect(policy).not.toContain("evil");
 });

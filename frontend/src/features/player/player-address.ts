@@ -10,10 +10,11 @@ type PlayerAddress = {
   startAt: number | null;
 };
 
-/** Address of the player page: the external streaming domain when configured, otherwise this site's player page. */
-export function playerAddress({ tmdbId, episode, locale, startAt }: PlayerAddress): string {
+/** Address of the player page on the external streaming domain, or null when none is configured. */
+export function playerAddress({ tmdbId, episode, locale, startAt }: PlayerAddress): string | null {
+  const origin = streamingOrigin();
+  if (origin === null) return null;
   const path = episode ? `tv/${tmdbId}/${episode.seasonNumber}/${episode.episodeNumber}` : `movie/${tmdbId}`;
   const start = startAt === null ? "" : `&startAt=${Math.floor(startAt)}`;
-  const origin = streamingOrigin();
-  return `${origin ?? "/embed"}/${path}?lang=${locale}${start}`;
+  return `${origin}/${path}?lang=${locale}${start}`;
 }

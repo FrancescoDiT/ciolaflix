@@ -25,6 +25,3 @@ test-results/
 .idea/
 .vscode/
 *.iml
-
-# Your own video files, served by the reverse proxy or by a separate storage
-/media/

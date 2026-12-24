@@ -1,8 +1,9 @@
 import { render } from "@testing-library/react";
 import { useRef } from "react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { usePlayerMessages } from "./use-player-messages";
 
+beforeEach(() => vi.stubEnv("NEXT_PUBLIC_STREAMING_DOMAIN", "player.example.org"));
 afterEach(() => vi.unstubAllEnvs());
 
 const DATA = { event: "timeupdate", currentTime: 12.5, duration: 30, video_id: 27205 };
@@ -19,7 +20,7 @@ function setUp() {
   const frame = view.getByTitle("Player") as HTMLIFrameElement;
   const post = (init: MessageEventInit = {}) =>
     window.dispatchEvent(
-      new MessageEvent("message", { data: MESSAGE, origin: window.location.origin, source: frame.contentWindow, ...init }),
+      new MessageEvent("message", { data: MESSAGE, origin: "https://player.example.org", source: frame.contentWindow, ...init }),
     );
   return { ...view, onEvent, frame, post };
 }
@@ -84,8 +85,7 @@ it("stops listening when it closes", () => {
   expect(onEvent).not.toHaveBeenCalled();
 });
 
-it("with an external domain, accepts only that origin and rejects this site", () => {
-  vi.stubEnv("NEXT_PUBLIC_STREAMING_DOMAIN", "player.example.org");
+it("accepts only the origin of the external player and rejects this site", () => {
   const { post, onEvent } = setUp();
   post({ origin: window.location.origin });
   post({ origin: "https://player.example.org.evil.example" });
@@ -94,4 +94,26 @@ it("with an external domain, accepts only that origin and rejects this site", ()
 
   post({ origin: "https://player.example.org:443" });
   expect(onEvent).toHaveBeenCalledExactlyOnceWith(DATA);
+});
+
+it("accepts external PLAYER_EVENT messages wrapped in event with a string video_id", () => {
+  const { post, onEvent } = setUp();
+  post({
+    origin: "https://player.example.org",
+    data: { type: "PLAYER_EVENT", event: { event: "timeupdate", currentTime: 24, duration: 8499.7, video_id: "805180" } },
+  });
+  expect(onEvent).toHaveBeenCalledExactlyOnceWith({
+    event: "timeupdate",
+    currentTime: 24,
+    duration: 8499.7,
+    video_id: 805180,
+  });
+});
+
+it("without an external player nothing is listened to, this site included", () => {
+  vi.stubEnv("NEXT_PUBLIC_STREAMING_DOMAIN", "");
+  const { post, onEvent } = setUp();
+  post();
+  post({ origin: window.location.origin });
+  expect(onEvent).not.toHaveBeenCalled();
 });

@@ -11,7 +11,7 @@ export function PageMessage({ figure, title, text, action }: PageMessageProps) {
     <div className="relative isolate -mb-20 page-gutter grid min-h-[calc(100svh+5rem)] grid-rows-[max(8rem,21svh)_auto] content-start gap-8 bg-card pt-20 pb-16 split:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] split:grid-rows-1 split:content-stretch split:items-center lg:pt-28 short:items-start short:pt-20">
       <DotGrid figure={figure} />
       <div data-dots="figure" className="split:order-1 split:h-full short:h-[calc(100svh-var(--bottom-bar)-6.5rem)]" />
-      <div data-dots="clear" className="flex flex-col items-start gap-5 sm:gap-6 short:gap-2">
+      <div className="dots-glass flex flex-col items-start gap-5 rounded-2xl p-4 sm:gap-6 sm:p-6 short:gap-2 short:p-4">
         <FittedTitle as="h1" title={title} className="short:max-w-[17rem]" />
         <p className="max-w-lg text-lg text-pretty sm:text-xl short:text-base">{text}</p>
         <div className="mt-2">{action}</div>

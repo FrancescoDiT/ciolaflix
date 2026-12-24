@@ -1,6 +1,6 @@
 import { routing } from "@/i18n/routing";
 
-const AUTH_PAGES = ["/login", "/signup"];
+const LOGIN_PAGE = "/login";
 const LOCALE_PREFIX = new RegExp(`^/(${routing.locales.join("|")})(?=/|$)`);
 
 /**
@@ -18,11 +18,11 @@ export function safeNext(value: string | null | undefined): string {
   }
   if (url.origin !== base) return "/";
   const pathname = url.pathname.replace(LOCALE_PREFIX, "") || "/";
-  if (pathname.startsWith("//") || AUTH_PAGES.includes(pathname)) return "/";
+  if (pathname.startsWith("//") || pathname === LOGIN_PAGE) return "/";
   return `${pathname}${url.search}`;
 }
 
 export function loginHref(next: string) {
   const target = safeNext(next);
-  return target === "/" ? "/login" : { pathname: "/login", query: { next: target } };
+  return target === "/" ? LOGIN_PAGE : { pathname: LOGIN_PAGE, query: { next: target } };
 }

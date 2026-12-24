@@ -40,6 +40,15 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     @Query("select u from User u where u.id = :id and u.passwordHash = :passwordHash")
     Optional<User> findUnchanged(UUID id, String passwordHash);
 
+    /** Until the transaction ends nobody else can change or delete the user, role included. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from User u where u.id = :id")
+    Optional<User> findForUpdate(UUID id);
+
+    @Modifying
+    @Query("update User u set u.role = SUPERADMIN where u.id = :id and u.role = ADMIN")
+    void promoteToSuperadmin(UUID id);
+
     /** The database deletes sessions, lists and progress in cascade. */
     @Modifying
     @Query("delete from User u where u.id = :id")

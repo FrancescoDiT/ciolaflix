@@ -1,6 +1,5 @@
 #!/bin/sh
-# Starts the full system in a separate Compose project, runs the suite with the videos on the site and then on a separate
-# platform, and cleans up.
+# Starts the full system in a separate Compose project, runs the suite and cleans up.
 # Only Docker is needed. The report ends up in e2e/playwright-report.
 set -eu
 cd "$(dirname "$0")/.."
@@ -8,7 +7,7 @@ cd "$(dirname "$0")/.."
 # Values valid only in this temporary system
 export DB_PASSWORD=e2e-only JWT_SECRET=e2e-only-secret-with-more-than-32-bytes TMDB_API_TOKEN=e2e-only
 export ADMIN_EMAIL=admin@example.com ADMIN_PASSWORD=e2e-only-password
-export COOKIES_SECURE=false PLAYBACK_MANIFEST=/media/playback.yaml MEDIA_DIR=media
+export COOKIES_SECURE=false
 
 project=${E2E_PROJECT:-ciolaflix-e2e}
 compose() {
@@ -30,10 +29,6 @@ trap cleanup EXIT
 trap 'exit 130' INT TERM
 
 compose --profile tests build
-for domain in "" media.example.org; do
-    echo "Videos on ${domain:-the site}"
-    export MEDIA_DOMAIN="$domain"
-    compose up --wait proxy storage
-    docker rm -f "$project-tests" >/dev/null 2>&1 || true
-    compose run --no-deps --name "$project-tests" tests
-done
+compose up --wait proxy
+docker rm -f "$project-tests" >/dev/null 2>&1 || true
+compose run --no-deps --name "$project-tests" tests

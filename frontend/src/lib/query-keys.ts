@@ -1,4 +1,4 @@
-import type { AppLocale, EpisodeRef, MediaKey, MediaType } from "./api/types";
+import type { AppLocale, MediaKey, MediaType } from "./api/types";
 
 export type SavedList = "favorites" | "watchlist";
 
@@ -9,8 +9,6 @@ export const queryKeys = {
   season: (locale: AppLocale, tmdbId: number, seasonNumber: number) => ["catalog", "season", locale, tmdbId, seasonNumber] as const,
   trending: (locale: AppLocale) => ["catalog", "trending", locale] as const,
   search: (locale: AppLocale, query: string) => ["catalog", "search", locale, query] as const,
-  hasVideo: (tmdbId: number, episode: EpisodeRef | null) =>
-    ["has-video", tmdbId, episode?.seasonNumber, episode?.episodeNumber] as const,
   me: ["me"] as const,
   libraryStatus: ["me", "library-status"] as const,
   savedLists: (list: SavedList) => ["me", list] as const,
@@ -20,6 +18,7 @@ export const queryKeys = {
   resumable: (locale: AppLocale) => ["me", "progress-list", "resumable", locale] as const,
   /** Titles taken off "Continue watching" that the server does not know about yet. */
   removedProgress: ["me", "removed-progress"] as const,
+  adminUserLists: ["me", "admin-users"] as const,
   adminUsers: (query: string, page: number) => ["me", "admin-users", query, page] as const,
   episodesProgress: (tmdbId: number) => ["me", "episodes-progress", tmdbId] as const,
   progress: ({ mediaType, tmdbId }: MediaKey) => ["me", "progress", mediaType, tmdbId] as const,

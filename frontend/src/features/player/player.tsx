@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/features/session/use-session";
 import { Link } from "@/i18n/navigation";
-import type { EpisodeRef, MediaKey, PlaybackSource } from "@/lib/api/types";
+import type { EpisodeRef, MediaKey } from "@/lib/api/types";
 import { prefersReducedMotion } from "@/lib/prefers-reduced-motion";
 import { Viewing } from "./viewing";
 
@@ -20,7 +20,6 @@ export type PlayerProps = {
   title: string;
   /** null for a movie. */
   episode: EpisodeRef | null;
-  source: PlaybackSource;
   backdropPath: string | null;
   closeHref: string;
   /** null for a movie, and when there is no other episode to play. */
@@ -28,8 +27,8 @@ export type PlayerProps = {
 };
 
 /**
- * What stays the same from one episode to the next: the place on the page, full screen included, and the count of the episodes
- * that nobody chose. The rest belongs to each viewing.
+ * What stays the same from one episode to the next: the place on the page, and the count of the episodes that nobody chose. The
+ * rest belongs to each viewing.
  */
 export function Player(props: PlayerProps) {
   const { title, episode, closeHref } = props;
@@ -72,13 +71,12 @@ export function Player(props: PlayerProps) {
         <div ref={setNoticeSlot} role="status" data-notice className="flex flex-wrap items-center gap-x-4 gap-y-2 short:col-start-2 short:not-empty:mb-2" />
       </div>
       <div className="@container short:col-start-2 short:max-w-[calc((100svh-1rem-var(--notice,0px))*16/9)]">
-        {/* The player page puts this element in full screen, with everything in it. Then nothing outside it can have the focus. */}
         <section
           ref={regionRef}
           tabIndex={-1}
           aria-label={t("region", { title })}
           data-player-screen
-          className="dark relative flex flex-col overflow-x-clip text-foreground outline-none [&:fullscreen]:bg-black"
+          className="dark relative flex flex-col overflow-x-clip text-foreground outline-none"
         >
           <Viewing
             // Another episode is another viewing: it starts from scratch.

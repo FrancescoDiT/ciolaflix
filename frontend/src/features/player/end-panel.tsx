@@ -12,7 +12,7 @@ export function EndPanel({ className, ...props }: ComponentProps<"div">) {
       role="group"
       data-slot="end-panel"
       className={cn(
-        "absolute z-10 bg-card p-3 @max-[30rem]:inset-x-0 @max-[30rem]:top-full @max-[30rem]:mt-3 @max-[30rem]:rounded-xl @max-[30rem]:in-[:fullscreen]:static @max-[30rem]:in-[:fullscreen]:mt-0 @max-[30rem]:in-[:fullscreen]:rounded-none @min-[30rem]:right-0 @min-[30rem]:bottom-15 @min-[30rem]:w-[min(27rem,100%)] @min-[30rem]:animate-in @min-[30rem]:rounded-l-xl @min-[30rem]:duration-300 @min-[30rem]:ease-snap @min-[30rem]:slide-in-from-right @min-[34rem]:p-4",
+        "absolute z-10 bg-card p-3 @max-[30rem]:inset-x-0 @max-[30rem]:top-full @max-[30rem]:mt-3 @max-[30rem]:rounded-xl @min-[30rem]:right-0 @min-[30rem]:bottom-15 @min-[30rem]:w-[min(27rem,100%)] @min-[30rem]:animate-in @min-[30rem]:rounded-l-xl @min-[30rem]:duration-300 @min-[30rem]:ease-snap @min-[30rem]:slide-in-from-right @min-[34rem]:p-4",
         className,
       )}
       {...props}

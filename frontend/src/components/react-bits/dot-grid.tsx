@@ -17,7 +17,7 @@ function whenIdle(run: () => void): () => void {
  * Grid of dots behind the content of its parent, which has to be `relative isolate`. It arrives once the page is there and idle;
  * until then, and where WebGL is missing, the parent keeps its flat colour.
  *
- * In the parent, data-dots="clear" marks what has no dots behind it and data-dots="figure" the place of the figure.
+ * In the parent, data-dots="figure" marks the place of the figure. Text goes on a `dots-glass` pane.
  */
 export function DotGrid({ figure }: { figure?: Figure }) {
   const hostRef = useRef<HTMLDivElement>(null);

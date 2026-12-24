@@ -15,9 +15,12 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Link, useRouter } from "@/i18n/navigation";
 import { ApiError } from "@/lib/api/errors";
-import type { AdminUser } from "@/lib/api/types";
+import type { AdminUser, UserRole } from "@/lib/api/types";
 import { MAX_QUERY_LENGTH, pageParam } from "@/lib/params";
+import { canManage } from "@/lib/roles";
 import { AdminOnly, Forbidden } from "./admin-only";
+import { CreateUser } from "./create-user";
+import { UserActions } from "./user-actions";
 import { useUsers } from "./use-users";
 
 const PATH = "/admin/users";
@@ -47,7 +50,7 @@ function UserSearch({ query }: { query: string }) {
     router.push(usersHref(searched.current));
   };
   return (
-    <form role="search" aria-label={t("searchLabel")} onSubmit={submit} className="mt-7 flex max-w-2xl flex-wrap gap-3">
+    <form role="search" aria-label={t("searchLabel")} onSubmit={submit} className="flex max-w-2xl grow basis-80 flex-wrap gap-3">
       <Input
         ref={inputRef}
         type="search"
@@ -82,8 +85,8 @@ function Role({ role }: { role: AdminUser["role"] }) {
   return <span className="inline-block rounded-sm bg-foreground px-2.5 py-0.5 font-semibold text-background">{label}</span>;
 }
 
-/** On phones there is one column: the other details of a user go under the name. */
-function UserTable({ users }: { users: AdminUser[] }) {
+/** On phones the details of a user go under the name, in one column beside the actions. */
+function UserTable({ users, myRole }: { users: AdminUser[]; myRole: UserRole }) {
   const t = useTranslations("admin");
   const tLocale = useTranslations("locale");
   const format = useFormatter();
@@ -100,6 +103,9 @@ function UserTable({ users }: { users: AdminUser[] }) {
           <th scope="col" className={`${heading} max-sm:hidden`}>{t("role")}</th>
           <th scope="col" className={`${heading} max-md:hidden`}>{t("language")}</th>
           <th scope="col" className={`${heading} text-right max-sm:hidden`}>{t("createdAt")}</th>
+          <th scope="col" className={heading}>
+            <span className="sr-only">{t("actions")}</span>
+          </th>
         </tr>
       </thead>
       <tbody className="divide-y-2 divide-card">
@@ -121,6 +127,7 @@ function UserTable({ users }: { users: AdminUser[] }) {
             </td>
             <td className={`${cell} max-md:hidden`}>{tLocale(user.preferredLocale)}</td>
             <td className={`${cell} text-right whitespace-nowrap tabular-nums max-sm:hidden`}>{date(user)}</td>
+            <td className={`${cell} w-px`}>{canManage(myRole, user.role) ? <UserActions user={user} /> : null}</td>
           </tr>
         ))}
       </tbody>
@@ -128,7 +135,7 @@ function UserTable({ users }: { users: AdminUser[] }) {
   );
 }
 
-function Users() {
+function Users({ myRole }: { myRole: UserRole }) {
   const t = useTranslations("admin");
   const tCatalog = useTranslations("catalog");
   const params = useSearchParams();
@@ -160,7 +167,7 @@ function Users() {
     if (data.items.length === 0) return <EmptyState figure="search" title={t("emptyTitle")} text={t("emptyText")} />;
     return (
       <div aria-busy={isPlaceholderData} className={cn(isPlaceholderData && "opacity-60")}>
-        <UserTable users={data.items} />
+        <UserTable users={data.items} myRole={myRole} />
         <Pagination page={page} totalPages={data.totalPages} hrefFor={(target) => usersHref(query, target)} />
       </div>
     );
@@ -169,7 +176,10 @@ function Users() {
   return (
     <>
       <PageHeader title={t("title")} intro={t("intro")} figure="user">
-        <UserSearch query={query} />
+        <div className="mt-7 flex flex-wrap gap-3">
+          <UserSearch query={query} />
+          <CreateUser canCreateAdmins={canManage(myRole, "admin")} />
+        </div>
       </PageHeader>
       <div className="page-gutter">
         {/* Always in the page: only a change in a region that is already there is read aloud. */}
@@ -183,9 +193,5 @@ function Users() {
 }
 
 export function UsersView() {
-  return (
-    <AdminOnly>
-      <Users />
-    </AdminOnly>
-  );
+  return <AdminOnly>{({ role }) => <Users myRole={role} />}</AdminOnly>;
 }

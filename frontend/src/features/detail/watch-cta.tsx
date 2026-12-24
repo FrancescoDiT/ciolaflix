@@ -1,19 +1,16 @@
 "use client";
 
-import { skipToken, useQuery } from "@tanstack/react-query";
 import { cn } from "cn";
 import { PlayIcon, RotateCcwIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { hasVideo } from "@/features/library/has-video";
 import { useProgress } from "@/features/library/use-progress";
-import { isSameEpisode, resumePosition } from "@/features/player/resume";
+import { resumePosition } from "@/features/player/resume";
 import { Link } from "@/i18n/navigation";
-import type { EpisodeRef, MediaKey, PlaybackSource, Progress, SeasonSummary } from "@/lib/api/types";
+import type { EpisodeRef, MediaKey, Progress, SeasonSummary } from "@/lib/api/types";
+import { streamingOrigin } from "@/lib/csp";
 import { episodeLabel } from "@/lib/media-format";
 import { playHref } from "@/lib/media-href";
-import { queryKeys } from "@/lib/query-keys";
 import { formatClock } from "@/lib/time";
 import { stillExists, type SeasonNumbers } from "./seasons";
 
@@ -27,8 +24,6 @@ type Show = {
 
 type WatchCtaProps = {
   media: MediaKey;
-  /** For a TV show it is about the first episode. null when the server could not say what can be played: try anyway. */
-  kind: PlaybackSource["kind"] | null;
   /** Only for a TV show. */
   show?: Show;
 };
@@ -38,28 +33,15 @@ const WIDTH = "w-full max-w-full short:w-auto short:max-w-80 short:min-w-0 short
 const WIDTH_FROM_TABLETS = { movie: "sm:w-70", tv: "sm:w-80" } as const;
 
 /** What the buttons play: the episode or the point to resume, or the one that comes next. */
-function useWatchTarget({ media, kind, show }: WatchCtaProps) {
+function useWatchTarget({ media, show }: WatchCtaProps) {
   const { data: progress } = useProgress(media);
   const resumed = progress && canResume(progress, show) ? progress : null;
   const first = show?.firstEpisode ?? null;
-  // The page knows about the first episode, and one left halfway has a video. The next one may have none.
-  const isFirst = !resumed || !show || (first !== null && isSameEpisode(resumed, first));
-  const other = !isFirst && resumed.status === "next_up" ? toEpisode(resumed) : null;
-  const { data: otherHasVideo } = useQuery({
-    queryKey: queryKeys.hasVideo(media.tmdbId, other),
-    queryFn: other ? () => hasVideo(media.tmdbId, other) : skipToken,
-  });
-  const firstHasVideo = kind !== "none" && show?.firstEpisode !== null;
-  const canPlay = other ? otherHasVideo : isFirst ? firstHasVideo : true;
-
-  // Until the answer arrives the button stays as it was: it changes only once.
-  const [known, setKnown] = useState<{ resumed: Progress | null; canPlay: boolean }>({ resumed: null, canPlay: firstHasVideo });
-  if (canPlay !== undefined && (known.resumed !== resumed || known.canPlay !== canPlay)) setKnown({ resumed, canPlay });
   return {
-    episode: known.resumed ? toEpisode(known.resumed) : first,
-    position: resumePosition(known.resumed),
-    isResumed: known.resumed !== null,
-    canPlay: known.canPlay,
+    episode: resumed ? toEpisode(resumed) : first,
+    position: resumePosition(resumed),
+    isResumed: resumed !== null,
+    canPlay: streamingOrigin() !== null && (resumed !== null || show?.firstEpisode !== null),
   };
 }
 

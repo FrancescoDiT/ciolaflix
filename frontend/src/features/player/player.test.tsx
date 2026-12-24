@@ -2,9 +2,8 @@ import { onlineManager } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { delay, http, HttpResponse } from "msw";
 import { Fragment, use, useEffect, useState } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useProgress, useProgressList } from "@/features/library/use-progress";
-import type { PlaybackSource } from "@/lib/api/types";
 import { problem } from "@/mocks/handlers";
 import { mockApi } from "@/test/api";
 import { goTo as openAddress, navigation } from "@/test/navigation";
@@ -13,8 +12,9 @@ import { renderApp } from "@/test/render";
 import { Player, type PlayerProps } from "./player";
 import type { PlayerEvent } from "./player-message";
 
-const FILE: PlaybackSource = { kind: "mp4", url: "/media/film.mp4" };
-const NONE: PlaybackSource = { kind: "none", url: null };
+const PLAYER = "https://player.example.org";
+beforeEach(() => vi.stubEnv("NEXT_PUBLIC_STREAMING_DOMAIN", "player.example.org"));
+afterEach(() => vi.unstubAllEnvs());
 
 type Target = { mediaType: "movie" | "tv"; tmdbId: number; episode: { seasonNumber: number; episodeNumber: number } | null };
 
@@ -50,9 +50,9 @@ function Route() {
 
 const NEXT = { seasonNumber: 1, episodeNumber: 3, title: "Terzo", stillPath: null };
 
-type Options = Partial<Pick<PlayerProps, "source" | "next">> & { locale?: "it" | "en" };
+type Options = Partial<Pick<PlayerProps, "next">> & { locale?: "it" | "en" };
 
-function show(target: Target, { source = FILE, next = target.episode && NEXT, locale = "it" }: Options = {}) {
+function show(target: Target, { next = target.episode && NEXT, locale = "it" }: Options = {}) {
   const { mediaType, tmdbId, episode } = target;
   const page = (current: Target["episode"], key = "first") => (
     <Fragment key={key}>
@@ -60,7 +60,6 @@ function show(target: Target, { source = FILE, next = target.episode && NEXT, lo
         media={{ mediaType, tmdbId }}
         title="Sample"
         episode={current}
-        source={source}
         backdropPath={null}
         closeHref="/movies/603"
         next={next}
@@ -75,8 +74,7 @@ function show(target: Target, { source = FILE, next = target.episode && NEXT, lo
   const say = (event: PlayerEvent["event"], currentTime: number, duration = 100) =>
     act(() => {
       const data = { type: "PLAYER_EVENT", data: { event, currentTime, duration, video_id: tmdbId } };
-      const { origin } = window.location;
-      window.dispatchEvent(new MessageEvent("message", { data, origin, source: frame().contentWindow }));
+      window.dispatchEvent(new MessageEvent("message", { data, origin: PLAYER, source: frame().contentWindow }));
     });
   /** What the server answers when the address changes. */
   const goTo = (episodeNumber: number) => view.rerender(page({ seasonNumber: 1, episodeNumber }));
@@ -115,32 +113,29 @@ function savesOf(server: ReturnType<typeof mockApi>, { mediaType, tmdbId }: Targ
 }
 
 describe("the frame", () => {
-  it("shows this site's player page, at once for a guest", async () => {
+  it("shows the external player page, at once for a guest", async () => {
     mockApi();
     show(MOVIE);
     const frame = await screen.findByTitle<HTMLIFrameElement>("Video: Sample");
-    expect(frame).toHaveAttribute("src", "/embed/movie/603?lang=it");
+    expect(frame).toHaveAttribute("src", `${PLAYER}/movie/603?lang=it`);
     expect(frame).toHaveAttribute("allow", "autoplay; fullscreen; picture-in-picture");
-    expect(new URL(frame.src).origin).toBe(window.location.origin);
   });
 
   it("follows the language and the episode", async () => {
     mockApi();
     show(EPISODE, { locale: "en" });
-    expect(await screen.findByTitle("Video: Sample")).toHaveAttribute("src", "/embed/tv/1396/1/1?lang=en");
+    expect(await screen.findByTitle("Video: Sample")).toHaveAttribute("src", `${PLAYER}/tv/1396/1/1?lang=en`);
   });
 
-  it.each([NONE, { kind: "youtube_trailer", url: null } as unknown as PlaybackSource, { kind: "mp4", url: null } as const])(
-    "is not there without a file: %o",
-    async (source) => {
-      const server = mockApi({ signedIn: true });
-      show(STARTED_MOVIE, { source });
-      expect(screen.getByRole("heading", { name: "Non ancora disponibile" })).toBeInTheDocument();
-      await waitFor(() => expect(server.sentTo("GET", "/me/progress/movie/27205")).not.toHaveLength(0));
-      expect(document.querySelector("iframe")).toBeNull();
-      expect(screen.queryByRole("button", { name: "Riprendi" })).toBeNull();
-    },
-  );
+  it("is not there without an external player", async () => {
+    vi.stubEnv("NEXT_PUBLIC_STREAMING_DOMAIN", "");
+    const server = mockApi({ signedIn: true });
+    show(STARTED_MOVIE);
+    expect(screen.getByRole("heading", { name: "Non ancora disponibile" })).toBeInTheDocument();
+    await waitFor(() => expect(server.sentTo("GET", "/me/progress/movie/27205")).not.toHaveLength(0));
+    expect(document.querySelector("iframe")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Riprendi" })).toBeNull();
+  });
 
   it("takes the focus once loaded, unless the user is elsewhere", async () => {
     mockApi();
@@ -212,8 +207,8 @@ describe("resuming", () => {
   });
 
   it.each([
-    ["a movie", STARTED_MOVIE, "Riprendi da 0:12?", "/embed/movie/27205?lang=it", 12],
-    ["an episode", STARTED_EPISODE, "Riprendi da 0:09?", "/embed/tv/1396/1/2?lang=it", 9],
+    ["a movie", STARTED_MOVIE, "Riprendi da 0:12?", `${PLAYER}/movie/27205?lang=it`, 12],
+    ["an episode", STARTED_EPISODE, "Riprendi da 0:09?", `${PLAYER}/tv/1396/1/2?lang=it`, 9],
   ])("asks for %s, then loads the frame", async (_name, target, question, address, startAt) => {
     mockApi({ signedIn: true });
     const { user, frame, unmount } = show(target);
@@ -618,8 +613,8 @@ it.each([["a movie", STARTED_MOVIE], ["an episode", STARTED_EPISODE]])(
 
 describe("when the link already says where to start", () => {
   it.each([
-    ["saved", "/embed/movie/27205?lang=it&startAt=12"],
-    ["beginning", "/embed/movie/27205?lang=it"],
+    ["saved", `${PLAYER}/movie/27205?lang=it&startAt=12`],
+    ["beginning", `${PLAYER}/movie/27205?lang=it`],
   ] as const)("%s: it does not ask", async (from, src) => {
     mockApi({ signedIn: true });
     const address = `/it/movies/27205?play=1&from=${from}`;
@@ -636,7 +631,7 @@ describe("when the link already says where to start", () => {
     mockApi({ signedIn: true });
     openAddress("/it/tv/1396?season=1&episode=1&from=saved");
     show(EPISODE);
-    expect(await screen.findByTitle("Video: Sample")).toHaveAttribute("src", "/embed/tv/1396/1/1?lang=it");
+    expect(await screen.findByTitle("Video: Sample")).toHaveAttribute("src", `${PLAYER}/tv/1396/1/1?lang=it`);
   });
 
   it("asks when the player is opened again without the choice in the address, or with one that does not exist", async () => {
@@ -840,50 +835,41 @@ describe("next episode", () => {
     expect(navigation.router.replace).not.toHaveBeenCalled();
   });
 
-  it("keeps the same screen, so full screen goes on", async () => {
+  it("keeps the same screen", async () => {
     mockApi();
     const { frame, goTo } = await start(EPISODE);
     const [first, holder] = [frame(), frame().closest("[data-player-screen]")];
     act(() => first.focus());
     goTo(3);
     expect(frame()).not.toBe(first);
-    expect(frame()).toHaveAttribute("src", "/embed/tv/1396/1/3?lang=it");
+    expect(frame()).toHaveAttribute("src", `${PLAYER}/tv/1396/1/3?lang=it`);
     expect(frame().closest("[data-player-screen]")).toBe(holder);
     // The frame with the focus is gone: the keyboard stays in the player.
     expect(screen.getByRole("region", { name: "Player: Sample" })).toHaveFocus();
   });
 });
 
-describe("external player", () => {
-  it("loads the external URL even without a local file, validates origin and video_id, and saves progress", async () => {
-    vi.stubEnv("NEXT_PUBLIC_STREAMING_DOMAIN", "player.example.org");
-    try {
-      const server = mockApi({ signedIn: true });
-      const { frame } = show(MOVIE, { source: NONE, locale: "en" });
-      const el = await screen.findByTitle<HTMLIFrameElement>("Video: Sample");
-      expect(el).toHaveAttribute("src", "https://player.example.org/movie/603?lang=en");
-      const readDoc = vi.spyOn(el, "contentDocument", "get");
-      fireEvent.load(el);
-      expect(readDoc).not.toHaveBeenCalled();
+it("validates the origin, accepts the event payload and video_id of the provider, and saves progress", async () => {
+  const server = mockApi({ signedIn: true });
+  const { frame } = show(MOVIE, { locale: "en" });
+  const el = await screen.findByTitle<HTMLIFrameElement>("Video: Sample");
+  const readDoc = vi.spyOn(el, "contentDocument", "get");
+  fireEvent.load(el);
+  expect(readDoc).not.toHaveBeenCalled();
 
-      const post = (origin: string, event: PlayerEvent["event"], currentTime: number, video_id = MOVIE.tmdbId) =>
-        act(() => {
-          const data = { type: "PLAYER_EVENT", data: { event, currentTime, duration: 100, video_id } };
-          window.dispatchEvent(new MessageEvent("message", { data, origin, source: frame().contentWindow }));
-        });
+  const post = (origin: string, event: PlayerEvent["event"], currentTime: number, video_id: number | string = "805180") =>
+    act(() => {
+      const data = { type: "PLAYER_EVENT", event: { event, currentTime, duration: 100, video_id } };
+      window.dispatchEvent(new MessageEvent("message", { data, origin, source: frame().contentWindow }));
+    });
 
-      post(window.location.origin, "play", 0);
-      post("https://player.example.org", "play", 0, 999);
-      post("https://player.example.org", "pause", 25, 999);
-      await waitFor(() => expect(savesOf(server, MOVIE)).toEqual([]));
+  post(window.location.origin, "play", 0);
+  post(window.location.origin, "pause", 25);
+  await waitFor(() => expect(savesOf(server, MOVIE)).toEqual([]));
 
-      post("https://player.example.org", "play", 0);
-      post("https://player.example.org", "pause", 25);
-      await waitFor(() => expect(savesOf(server, MOVIE)).toEqual([{ positionSeconds: 25, durationSeconds: 100 }]));
-    } finally {
-      vi.unstubAllEnvs();
-    }
-  });
+  post(PLAYER, "timeupdate", 24);
+  post(PLAYER, "pause", 25);
+  await waitFor(() => expect(savesOf(server, MOVIE)).toEqual([{ positionSeconds: 25, durationSeconds: 100 }]));
 });
 
 describe("after three episodes started by themselves", () => {
@@ -936,12 +922,9 @@ describe("after three episodes started by themselves", () => {
     ["a jump", ({ say }) => say("seeked", 50)],
     ["a click beside the player", () => fireEvent.pointerDown(document.body)],
     ["a key beside the player", () => fireEvent.keyDown(document.body, { key: "Tab" })],
-    ["a click in the frame", ({ frame }) => fireEvent.pointerDown(frame().contentDocument as Document)],
-    ["a key in the frame", ({ frame }) => fireEvent.keyDown(frame().contentDocument as Document, { key: "m" })],
   ])("does not ask anyone who has just been there: %s", async (_name, act) => {
     const view = await watchThree();
-    const { say, wait, frame } = view;
-    fireEvent.load(frame());
+    const { say, wait } = view;
     act(view);
     say("ended", 100);
     expect(question()).toBeNull();

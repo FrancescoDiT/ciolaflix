@@ -181,10 +181,11 @@ class ProfileTest extends IntegrationTest {
         new ApiClient(mvc).signedUp("profile@example.com");
     }
 
-    @Test
-    void administratorsCannotDeleteTheirAccount() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"ADMIN", "SUPERADMIN"})
+    void administratorsCannotDeleteTheirAccount(String role) throws Exception {
         ApiClient client = new ApiClient(mvc).signedUp("profile@example.com");
-        jdbc.update("update users set role = 'ADMIN'");
+        jdbc.update("update users set role = ?", role);
         client.post("/me/deletion", "{\"password\":\"correct horse\"}").andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
         client.get("/me").andExpect(status().isOk());

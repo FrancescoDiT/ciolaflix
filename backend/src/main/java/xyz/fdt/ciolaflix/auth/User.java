@@ -35,7 +35,7 @@ public class User {
     @Enumerated(EnumType.STRING)
     private Language preferredLocale;
     @Enumerated(EnumType.STRING)
-    private Role role = Role.USER;
+    private Role role;
     private Instant createdAt;
     private Instant updatedAt;
 
@@ -43,17 +43,16 @@ public class User {
     }
 
     public User(String email, String passwordHash, String firstName, String lastName, Language preferredLocale) {
+        this(email, passwordHash, firstName, lastName, preferredLocale, Role.USER);
+    }
+
+    User(String email, String passwordHash, String firstName, String lastName, Language preferredLocale, Role role) {
         this.email = AuthService.normalize(email);
         this.passwordHash = passwordHash;
         this.firstName = firstName;
         this.lastName = lastName;
         this.preferredLocale = preferredLocale;
-    }
-
-    static User admin(String email, String passwordHash) {
-        User user = new User(email, passwordHash, "Admin", "Ciolaflix", Language.IT);
-        user.role = Role.ADMIN;
-        return user;
+        this.role = role;
     }
 
     /** A name made only of spaces passes the contract's minLength, but it is not a name. */
@@ -117,5 +116,9 @@ public class User {
 
     public Role getRole() {
         return role;
+    }
+
+    Instant getCreatedAt() {
+        return createdAt;
     }
 }

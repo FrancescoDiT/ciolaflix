@@ -19,8 +19,6 @@ export default defineConfig({
     baseURL: `http://localhost:${PORT}`,
     locale: "it-IT",
     trace: "retain-on-failure",
-    // As in the browsers people use: a video starts by itself only after a click.
-    launchOptions: { args: ["--autoplay-policy=document-user-activation-required"] },
   },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } },

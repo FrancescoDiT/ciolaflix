@@ -40,7 +40,7 @@ const newPasswordField = (t: Translate) =>
 
 export const loginSchema = (t: Translate) =>
   z.object({
-    // As loose as the server: an administrator can be admin@localhost. At sign-up it would let through a mistyped domain.
+    // As loose as the server: an administrator can be admin@localhost. For a new user it would let through a mistyped domain.
     email: emailField(t, z.regexes.html5Email),
     password: currentPasswordField(t),
     rememberMe: z.boolean(),
@@ -48,7 +48,10 @@ export const loginSchema = (t: Translate) =>
 
 export const profileSchema = (t: Translate) => z.object({ firstName: nameField(t), lastName: nameField(t) });
 
-export const signupSchema = (t: Translate) => profileSchema(t).extend({ email: emailField(t), password: newPasswordField(t) });
+export const setPasswordSchema = (t: Translate) => z.object({ password: newPasswordField(t) });
+
+export const createUserSchema = (t: Translate) =>
+  profileSchema(t).extend({ email: emailField(t), password: newPasswordField(t), role: z.enum(["user", "admin"]) });
 
 export const changePasswordSchema = (t: Translate) =>
   z.object({ currentPassword: currentPasswordField(t), newPassword: newPasswordField(t) });
@@ -56,7 +59,8 @@ export const changePasswordSchema = (t: Translate) =>
 export const deleteAccountSchema = (t: Translate) => z.object({ password: currentPasswordField(t) });
 
 export type LoginValues = z.infer<ReturnType<typeof loginSchema>>;
-export type SignupValues = z.infer<ReturnType<typeof signupSchema>>;
 export type ProfileValues = z.infer<ReturnType<typeof profileSchema>>;
+export type SetPasswordValues = z.infer<ReturnType<typeof setPasswordSchema>>;
+export type CreateUserValues = z.infer<ReturnType<typeof createUserSchema>>;
 export type ChangePasswordValues = z.infer<ReturnType<typeof changePasswordSchema>>;
 export type DeleteAccountValues = z.infer<ReturnType<typeof deleteAccountSchema>>;

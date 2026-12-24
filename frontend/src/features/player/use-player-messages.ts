@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, type RefObject } from "react";
 import { streamingOrigin } from "@/lib/csp";
-import { isPlayerMessage, type PlayerEvent } from "./player-message";
+import { parsePlayerEvent, type PlayerEvent } from "./player-message";
 
 type OriginApi = { from(value: unknown): { isSameOrigin(other: unknown): boolean } };
 
@@ -37,12 +37,14 @@ export function usePlayerMessages(
   const notify = useEffectEvent(onEvent);
 
   useEffect(() => {
-    const expectedOrigin = streamingOrigin() ?? window.location.origin;
+    const expectedOrigin = streamingOrigin();
+    if (expectedOrigin === null) return undefined;
     const onMessage = (event: MessageEvent<unknown>) => {
       const frame = frameRef.current?.contentWindow;
       // Both are null for a frame that is gone and for a message without a sender: they must not count as equal.
       if (!frame || event.source !== frame || !isTrustedOrigin(event, expectedOrigin)) return;
-      if (isPlayerMessage(event.data)) notify(event.data.data);
+      const parsed = parsePlayerEvent(event.data);
+      if (parsed) notify(parsed);
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);

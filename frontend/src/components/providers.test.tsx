@@ -80,7 +80,7 @@ it("offline a list fails at once, and arrives by itself with the connection", as
 });
 
 it("offline the rows of genres wait in their place, because nobody has asked for them", async () => {
-  mockApi();
+  mockApi({ signedIn: true });
   vi.stubGlobal(
     "IntersectionObserver",
     class {

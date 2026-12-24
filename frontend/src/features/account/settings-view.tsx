@@ -5,10 +5,10 @@ import { useTranslations } from "next-intl";
 import { useId, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/layout/page-header";
-import { TmdbCredits } from "@/features/catalog/tmdb-credits";
 import { announceSessionEnd } from "@/features/session/other-tabs";
 import { useRouter } from "@/i18n/navigation";
 import { queryKeys } from "@/lib/query-keys";
+import { isAdmin } from "@/lib/roles";
 import { DeleteAccount } from "./delete-account";
 import { NameForm } from "./name-form";
 import { OtherDevices } from "./other-devices";
@@ -77,13 +77,12 @@ export function SettingsView() {
               <OtherDevices />
             </Section>
             {/* The server refuses the deletion of an administrator. */}
-            {user.role === "admin" ? null : (
+            {isAdmin(user.role) ? null : (
               <Section title={t("deletion")} text={t("deletionText")}>
                 <DeleteAccount onDeleted={() => void leave()} />
               </Section>
             )}
           </div>
-          <TmdbCredits />
         </>
       )}
     </ProtectedPage>

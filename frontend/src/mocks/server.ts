@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { getResponse } from "msw";
 import { createHandlers } from "./handlers";
@@ -9,24 +8,8 @@ import { createHandlers } from "./handlers";
  */
 const port = Number(process.env.MOCK_PORT ?? 4010);
 const handlers = createHandlers();
-const sample = readFileSync(new URL("./sample.webm", import.meta.url));
-
-function sendSample(req: IncomingMessage, res: ServerResponse) {
-  const range = /bytes=(\d+)-(\d*)/.exec(req.headers.range ?? "");
-  const start = range ? Number(range[1]) : 0;
-  const end = range?.[2] ? Number(range[2]) : sample.length - 1;
-  res.writeHead(range ? 206 : 200, {
-    "Content-Type": "video/webm",
-    "Accept-Ranges": "bytes",
-    "Content-Length": end - start + 1,
-    ...(range && { "Content-Range": `bytes ${start}-${end}/${sample.length}` }),
-  });
-  res.end(sample.subarray(start, end + 1));
-}
 
 async function handle(req: IncomingMessage, res: ServerResponse) {
-  if (req.url?.startsWith("/api/v1/mock-media/")) return sendSample(req, res);
-
   const chunks: Buffer[] = [];
   for await (const chunk of req) chunks.push(chunk as Buffer);
   const headers = new Headers();

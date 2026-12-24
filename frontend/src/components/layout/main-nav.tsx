@@ -22,6 +22,8 @@ function useAriaCurrent() {
 export function TopNav() {
   const t = useTranslations("nav");
   const ariaCurrent = useAriaCurrent();
+  const isAuthPage = useIsAuthPage();
+  if (isAuthPage) return null;
   return (
     <nav aria-label={t("main")} className="hidden no-bottom-bar:block">
       <ul className="flex lg:gap-1">

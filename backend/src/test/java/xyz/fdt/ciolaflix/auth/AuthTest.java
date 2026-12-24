@@ -83,8 +83,10 @@ class AuthTest extends IntegrationTest {
 
     @Test
     void cookiesAreProtectedAndTokensStayOutOfTheBody() throws Exception {
-        var response = client.post("/auth/signup", signup("ada@example.com", "correct horse"))
-                .andExpect(status().isCreated()).andReturn().getResponse();
+        client.signedUp("ada@example.com");
+        jdbc.update("delete from sessions");
+        var response = client.post("/auth/login", login("ada@example.com", "correct horse", false))
+                .andExpect(status().isOk()).andReturn().getResponse();
         for (String name : List.of(ACCESS, REFRESH)) {
             Cookie cookie = response.getCookie(name);
             assertThat(cookie.getMaxAge()).isEqualTo(-1);
@@ -186,33 +188,10 @@ class AuthTest extends IntegrationTest {
     }
 
     @Test
-    void emailIsCaseInsensitiveAndUnique() throws Exception {
+    void emailIsCaseInsensitive() throws Exception {
         client.signedUp("Ada@Example.com");
-        new ApiClient(mvc).post("/auth/signup", signup("ada@example.COM", "correct horse"))
-                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("EMAIL_TAKEN"));
         new ApiClient(mvc).post("/auth/login", login("ADA@example.com", "correct horse", false))
                 .andExpect(status().isOk());
-    }
-
-    @RepeatedTest(10)
-    void simultaneousSignupsCreateOneAccount() throws Exception {
-        Callable<Integer> signup = () -> new ApiClient(mvc)
-                .post("/auth/signup", signup("ada@example.com", "correct horse")).andReturn().getResponse().getStatus();
-        try (var pool = Executors.newFixedThreadPool(4)) {
-            List<Integer> statuses = new java.util.ArrayList<>();
-            for (var result : pool.invokeAll(List.of(signup, signup, signup, signup))) {
-                statuses.add(result.get());
-            }
-            assertThat(statuses).containsExactlyInAnyOrder(201, 409, 409, 409);
-        }
-    }
-
-    @Test
-    void passwordLimitCountsBytes() throws Exception {
-        client.post("/auth/signup", signup("ada@example.com", "è".repeat(37))).andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors[0].field").value("password"))
-                .andExpect(jsonPath("$.errors[0].rule").value("Size"));
-        client.post("/auth/signup", signup("ada@example.com", "è".repeat(36))).andExpect(status().isCreated());
     }
 
     @Test
@@ -244,14 +223,6 @@ class AuthTest extends IntegrationTest {
         for (int i = 0; i < 11; i++) {
             client.post("/auth/login", login("ada@example.com", "correct horse", false)).andExpect(status().isOk());
         }
-    }
-
-    @Test
-    void signupsAreLimitedPerNetwork() throws Exception {
-        for (int i = 0; i < 20; i++) {
-            new ApiClient(mvc).signedUp("user" + i + "@example.com");
-        }
-        client.post("/auth/signup", signup("ada@example.com", "correct horse")).andExpect(status().isTooManyRequests());
     }
 
     @ParameterizedTest
@@ -307,11 +278,6 @@ class AuthTest extends IntegrationTest {
 
     private int count(String table) {
         return jdbc.queryForObject("select count(*) from " + table, Integer.class);
-    }
-
-    private static String signup(String email, String password) {
-        return """
-                {"email":"%s","password":"%s","firstName":"Ada","lastName":"Rossi"}""".formatted(email, password);
     }
 
     private static String login(String email, String password, boolean remember) {

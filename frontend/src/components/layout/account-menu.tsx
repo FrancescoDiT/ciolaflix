@@ -21,6 +21,7 @@ import { useLogout, useSession } from "@/features/session/use-session";
 import { Link } from "@/i18n/navigation";
 import type { UserProfile } from "@/lib/api/types";
 import { initialsOf } from "@/lib/initials";
+import { isAdmin } from "@/lib/roles";
 import { useErrorMessage } from "@/lib/use-error-message";
 import { barBlock } from "./bar-block";
 import { PreferenceItems } from "./preference-items";
@@ -67,7 +68,7 @@ function UserItems({ user }: { user: UserProfile }) {
           <SettingsIcon aria-hidden="true" /> {t("settings")}
         </Link>
       </DropdownMenuItem>
-      {user.role === "admin" ? (
+      {isAdmin(user.role) ? (
         <DropdownMenuItem asChild>
           <Link href="/admin/users">
             <UsersIcon aria-hidden="true" /> {t("users")}

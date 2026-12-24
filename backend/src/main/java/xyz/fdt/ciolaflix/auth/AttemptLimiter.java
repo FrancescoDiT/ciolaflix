@@ -18,8 +18,8 @@ public class AttemptLimiter {
 
     /** Every limit applies to {@code window}, except the saves, which are per minute. */
     @ConfigurationProperties("ciolaflix.rate-limit")
-    record Limits(Duration window, int loginPerAccount, int loginPerIp, int signupPerIp, int refreshPerSession,
-            int passwordPerSession, int savesPerMinute) {
+    record Limits(Duration window, int loginPerAccount, int loginPerIp, int refreshPerSession, int passwordPerSession,
+            int savesPerMinute) {
     }
 
     private record Window(Instant resetsAt, int count) {
@@ -44,10 +44,6 @@ public class AttemptLimiter {
 
     void loginSucceeded(String ip, String email) {
         windows.invalidate(accountKey(network(ip), email));
-    }
-
-    void beforeSignup(String ip) {
-        count("signup-ip:" + network(ip), limits.signupPerIp());
     }
 
     /** Within the tolerance for reuse, the same token could otherwise be renewed without end. */

@@ -33,13 +33,9 @@ services:
       COOKIES_SECURE: ${COOKIES_SECURE:-true}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
-      PLAYBACK_MANIFEST: ${PLAYBACK_MANIFEST:-}
-      MEDIA_DOMAIN: ${MEDIA_DOMAIN:-}
       # Private networks: the backend is not published, so only the proxy talks to it, and the proxy does not
       # forward IPs declared by clients
       TRUSTED_PROXIES: '10\..+|192\.168\..+|172\.(1[6-9]|2[0-9]|3[01])\..+'
-    volumes:
-      - ${MEDIA_DIR:-media}:/media:ro
     networks: [data, web]
     depends_on:
       db: { condition: service_healthy }
@@ -53,7 +49,6 @@ services:
     restart: unless-stopped
     environment:
       BACKEND_INTERNAL_URL: http://backend:8080
-      MEDIA_ORIGINS: ${MEDIA_DOMAIN:+https://${MEDIA_DOMAIN}} ${MEDIA_ORIGINS:-}
       NEXT_PUBLIC_STREAMING_DOMAIN: ${NEXT_PUBLIC_STREAMING_DOMAIN:-}
     networks: [web]
 
@@ -62,8 +57,6 @@ services:
     restart: unless-stopped
     environment:
       OUTER_PROXY: ${OUTER_PROXY:-127.0.0.1/32}
-    volumes:
-      - ${MEDIA_DIR:-media}:/srv/media:ro
     ports:
       - "${PORT:-8088}:8088"
     networks: [web]
@@ -78,4 +71,3 @@ networks:
 
 volumes:
   db:
-  media:

@@ -21,6 +21,7 @@ import { useIsHydrated } from "@/lib/use-is-hydrated";
 import { barBlock } from "./bar-block";
 import { searchHref } from "./search-field";
 import { TrendingOptions, useTrending } from "./trending-options";
+import { useIsAuthPage } from "./use-is-auth-page";
 
 const DEBOUNCE_MS = 250;
 const MAX_RESULTS = 8;
@@ -188,11 +189,8 @@ function isTyping(target: HTMLElement | null) {
   return target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName ?? "");
 }
 
-/**
- * The dialog of the search, which opens with "/", with ⌘K or Ctrl K and with its button. The button is not shown where the bar at the
- * bottom leads to the search.
- */
-export function SearchDialog() {
+/** Opens with "/", with ⌘K or Ctrl K and with its button, which is not shown where the bar at the bottom leads to the search. */
+function OpenableSearch() {
   const t = useTranslations("search");
   const hint = useShortcutHint();
   const [isOpen, setIsOpen] = useState(false);
@@ -261,4 +259,9 @@ export function SearchDialog() {
       </DialogContent>
     </Dialog>
   );
+}
+
+/** The dialog of the search. The login page has none, not even for the keyboard. */
+export function SearchDialog() {
+  return useIsAuthPage() ? null : <OpenableSearch />;
 }

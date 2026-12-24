@@ -2,7 +2,7 @@ import { cn } from "cn";
 import { LoaderCircleIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 
-/** Over the video, or in its place while the player page has yet to arrive. */
+/** In the place of the video while the player page has yet to arrive. */
 export function LoadingMark({ className }: { className?: string }) {
   const t = useTranslations("player");
   return (

@@ -194,8 +194,8 @@ function readTones(element: Element): number[] {
 type Box = { left: number; top: number; right: number; bottom: number };
 
 /**
- * Draws the grid behind the content of `field`, which has to be positioned. There are no dots behind what is marked with
- * data-dots="clear"; the figure goes where data-dots="figure" is. Returns what stops it, or nothing where WebGL is missing.
+ * Draws the grid behind the content of `field`, which has to be positioned. The figure goes where data-dots="figure" is.
+ * Returns what stops it, or nothing where WebGL is missing.
  */
 export function startDotGrid(field: HTMLElement, canvas: HTMLCanvasElement, figure?: Figure): (() => void) | undefined {
   const painter = createPainter(canvas);
@@ -209,7 +209,6 @@ export function startDotGrid(field: HTMLElement, canvas: HTMLCanvasElement, figu
   let count = 0;
   let width = 0;
   let height = 0;
-  let clear: Box[] = [];
   let center = { x: 0, y: 0 };
   /** Colour of each dot of the figure, 0 for all the others. */
   let figureTones = new Uint8Array();
@@ -237,7 +236,6 @@ export function startDotGrid(field: HTMLElement, canvas: HTMLCanvasElement, figu
   const layOut = () => {
     ({ width, height } = canvas.getBoundingClientRect());
     cell = width < SMALL_FIELD ? CELL.small : CELL.large;
-    clear = [...field.querySelectorAll("[data-dots=clear]")].map(boxOf);
     center = { x: width / 2, y: height / 2 };
 
     const place = field.querySelector("[data-dots=figure]");
@@ -289,11 +287,6 @@ export function startDotGrid(field: HTMLElement, canvas: HTMLCanvasElement, figu
       figureTones[i] = shape.tones[plate] ?? 0;
     }
     painter.resize(width, height);
-  };
-
-  const isInTheClear = (x: number, y: number, radius: number) => {
-    const margin = cell * 0.7 + radius;
-    return clear.some(({ left, right, top, bottom }) => x > left - margin && x < right + margin && y > top - margin && y < bottom + margin);
   };
 
   /** Pushes from the pointer and from the waves, then the springs. */
@@ -403,7 +396,7 @@ export function startDotGrid(field: HTMLElement, canvas: HTMLCanvasElement, figu
       dots[target + 1] = y;
       dots[target + 2] = vx;
       dots[target + 3] = vy;
-      dots[target + 4] = isInTheClear(x, y, radius) ? 0 : radius;
+      dots[target + 4] = radius;
       dots[target + 5] = figureTone || toneOf(energy);
     }
     painter.draw(dots);

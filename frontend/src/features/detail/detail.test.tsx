@@ -4,7 +4,7 @@ import { http, HttpResponse } from "msw";
 import { createTranslator } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import { startTransition } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import MoviePage, { generateMetadata as movieMetadata } from "@/app/[locale]/(detail)/movies/[id]/page";
 import TvShowPage, { generateMetadata } from "@/app/[locale]/(detail)/tv/[id]/page";
 import type { CastMember, Episode, MovieDetail, Progress, SeasonDetail, SeasonSummary, TvShowDetail } from "@/lib/api/types";
@@ -22,10 +22,14 @@ import { TitlePage } from "./title-page";
 import { StartOverButton, WatchCta } from "./watch-cta";
 import { WatchHeading } from "./watch-heading";
 
+vi.mock("next/headers", () => ({ cookies: async () => new Map() }));
 vi.mock("next-intl/server", async () => {
   const { serverIntl } = await import("@/test/server-intl");
   return { ...serverIntl, getTranslations: vi.fn(serverIntl.getTranslations) };
 });
+
+beforeEach(() => vi.stubEnv("NEXT_PUBLIC_STREAMING_DOMAIN", "player.example.org"));
+afterEach(() => vi.unstubAllEnvs());
 
 const TODAY = "2026-12-23";
 const summary = (seasonNumber: number, episodeCount = 3): SeasonSummary => ({
@@ -228,13 +232,13 @@ describe("main action", () => {
 
   it("a guest starts from the first episode", () => {
     mockApi();
-    renderApp(<WatchCta media={tv} kind="mp4" show={show} />);
+    renderApp(<WatchCta media={tv} show={show} />);
     expect(screen.getByRole("link", { name: "Guarda S1:E1" })).toHaveAttribute("href", "/it/tv/1396?season=1&episode=1");
   });
 
-  it.each(["mp4", "none"] as const)("anyone who has started resumes their episode, even if the first one is %s", async (kind) => {
+  it("anyone who has started resumes their episode", async () => {
     mockApi({ signedIn: true });
-    renderApp(<WatchCta media={tv} kind={kind} show={show} />);
+    renderApp(<WatchCta media={tv} show={show} />);
     expect(await screen.findByRole("link", { name: "Riprendi S1:E2 da 0:09" })).toHaveAttribute(
       "href",
       // The link already says where it starts from: the player does not ask again.
@@ -244,45 +248,23 @@ describe("main action", () => {
 
   describe("when the episode to resume is not the first", () => {
     const S2E1 = { status: "next_up", positionSeconds: 0, durationSeconds: 0, seasonNumber: 2, episodeNumber: 1 } as const;
-    const PLAYBACK = "/playback/tv/1396";
     const signIn = (saved: Partial<Progress>) => {
       const server = mockApi({ signedIn: true });
       server.override(http.get("*/me/progress/tv/1396", () => HttpResponse.json(progress(saved))));
       return server;
     };
 
-    /** Season 1 of the sample show has files, season 2 has none. */
-    it("and has no video, it is named and there is nothing to press", async () => {
+    it("and there is no external player, it is named and there is nothing to press", async () => {
+      vi.stubEnv("NEXT_PUBLIC_STREAMING_DOMAIN", "");
       signIn(S2E1);
       renderApp(
         <>
-          <WatchCta media={tv} kind="mp4" show={show} />
-          <StartOverButton media={tv} kind="mp4" show={show} />
+          <WatchCta media={tv} show={show} />
+          <StartOverButton media={tv} show={show} />
         </>,
       );
       expect(await screen.findByText("S2:E1 non ancora disponibile")).toBeInTheDocument();
       expect(screen.queryByRole("link")).not.toBeInTheDocument();
-    });
-
-    it("the button stays as it was until the server says whether it can be played", async () => {
-      const server = signIn(S2E1);
-      let answer = () => {};
-      const asked = new Promise<void>((resolve) => {
-        answer = resolve;
-      });
-      server.override(http.get("*/playback/tv/1396", () => asked.then(() => undefined)));
-      renderApp(<WatchCta media={tv} kind="mp4" show={show} />);
-      await waitFor(() => expect(server.sentTo("GET", PLAYBACK)).toHaveLength(1));
-      expect(screen.getByRole("link")).toHaveAccessibleName("Guarda S1:E1");
-      answer();
-      expect(await screen.findByText("S2:E1 non ancora disponibile")).toBeInTheDocument();
-      expect(server.sentTo("GET", PLAYBACK).map(({ path }) => path)).toEqual([`${PLAYBACK}?seasonNumber=2&episodeNumber=1`]);
-    });
-
-    it.each(["RATE_LIMITED", "INTERNAL"] as const)("it can be tried anyway when the server answers %s", async (code) => {
-      signIn(S2E1).override(http.get("*/playback/tv/1396", () => problem(code)));
-      renderApp(<WatchCta media={tv} kind="mp4" show={show} />);
-      expect(await screen.findByRole("link", { name: "Guarda S2:E1" })).toHaveAttribute("href", "/it/tv/1396?season=2&episode=1");
     });
 
     it("moving on to the next one, the button does not go back to the first", async () => {
@@ -293,7 +275,7 @@ describe("main action", () => {
       };
       const { user } = renderApp(
         <>
-          <WatchCta media={tv} kind="mp4" show={show} />
+          <WatchCta media={tv} show={show} />
           <Client />
         </>,
       );
@@ -303,20 +285,11 @@ describe("main action", () => {
       observer.observe(document.body, { subtree: true, childList: true, characterData: true });
       server.override(http.get("*/me/progress/tv/1396", () => HttpResponse.json(progress(S2E1))));
       await user.click(screen.getByRole("button", { name: "Refresh" }));
-      await screen.findByText("S2:E1 non ancora disponibile");
+      await screen.findByRole("link", { name: "Guarda S2:E1" });
       observer.disconnect();
-      expect([...labels]).toEqual(["none"]);
+      expect([...labels]).toEqual(["Guarda S2:E1"]);
     });
 
-    it.each([
-      ["the first one, which the page already knows", {}, "Riprendi S1:E1 da 25:00"],
-      ["one left halfway, which has a video", { episodeNumber: 2 }, "Riprendi S1:E2 da 25:00"],
-    ])("nothing more is asked about %s", async (_case, saved, name) => {
-      const server = signIn(saved);
-      renderApp(<WatchCta media={tv} kind="mp4" show={show} />);
-      await screen.findByRole("link", { name });
-      expect(server.sentTo("GET", PLAYBACK)).toHaveLength(0);
-    });
   });
 
   it.each([
@@ -326,18 +299,19 @@ describe("main action", () => {
   ])("a saved %s that the page cannot open is not offered", async (_kind, saved) => {
     const server = mockApi({ signedIn: true });
     server.override(http.get("*/me/progress/tv/1396", () => HttpResponse.json(progress(saved))));
-    renderApp(<WatchCta media={tv} kind="mp4" show={show} />);
+    renderApp(<WatchCta media={tv} show={show} />);
     await waitFor(() => expect(server.sentTo("GET", "/me/progress/tv/1396")).toHaveLength(1));
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
     expect(screen.getByRole("link", { name: "Guarda S1:E1" })).toBeInTheDocument();
   });
 
   it.each([
-    ["without a video", "none", show],
-    ["with no episode out yet", null, { ...show, firstEpisode: null }],
-  ] as const)("a title %s says so, and there is nothing to press", (_case, kind, given) => {
+    ["without an external player", "", show],
+    ["with no episode out yet", "player.example.org", { ...show, firstEpisode: null }],
+  ])("a title %s says so, and there is nothing to press", (_case, domain, given) => {
+    vi.stubEnv("NEXT_PUBLIC_STREAMING_DOMAIN", domain);
     mockApi();
-    renderApp(<WatchCta media={tv} kind={kind} show={given} />);
+    renderApp(<WatchCta media={tv} show={given} />);
     expect(screen.getByText("Non ancora disponibile")).toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
@@ -349,7 +323,7 @@ describe("start over", () => {
   const startOver = async (saved: Partial<Progress>) => {
     const server = mockApi({ signedIn: true });
     server.override(http.get("*/me/progress/tv/1396", () => HttpResponse.json(progress(saved))));
-    renderApp(<StartOverButton media={tv} kind="mp4" show={show} />);
+    renderApp(<StartOverButton media={tv} show={show} />);
     await waitFor(() => expect(server.sentTo("GET", "/me/progress/tv/1396")).toHaveLength(1));
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
     return screen.queryByRole("link", { name: "Guarda S1:E1 dall'inizio" });
@@ -419,7 +393,7 @@ describe("beside and under the player", () => {
   });
 
   it("the episodes of another season are asked for once, and the page stays on the one being played", async () => {
-    const server = mockApi();
+    const server = mockApi({ signedIn: true });
     const { user } = renderApp(list());
     await chooseSecondSeason(user);
     expect(menu()).toHaveTextContent("Stagione 2 (2 ep)");
@@ -436,7 +410,7 @@ describe("beside and under the player", () => {
   });
 
   it("when the video goes on to another season, the list follows it", async () => {
-    mockApi();
+    mockApi({ signedIn: true });
     const { user, rerender } = renderApp(list({ playing: 3 }));
     await chooseSecondSeason(user);
     rerender(list({ part: seasonPart(season(2), TODAY), playing: 1 }));
@@ -446,7 +420,7 @@ describe("beside and under the player", () => {
   });
 
   it("a season that does not load can be tried again", async () => {
-    const server = mockApi();
+    const server = mockApi({ signedIn: true });
     let isDown = true;
     server.override(http.get("*/catalog/tv/1396/seasons/2", () => (isDown ? problem("RATE_LIMITED") : undefined)));
     const { user } = renderApp(list());
@@ -742,7 +716,7 @@ describe("page of a movie", () => {
     [["Christopher Nolan"], "Director"],
     [["Lana Wachowski", "Lilly Wachowski"], "Directors"],
   ])("directed by %j, it says %s", async (directors, label) => {
-    const server = mockApi();
+    const server = mockApi({ signedIn: true });
     const sample = (await (await fetch("http://localhost/api/v1/catalog/movies/27205?locale=en")).json()) as MovieDetail;
     server.override(http.get("*/catalog/movies/27205", () => HttpResponse.json({ ...sample, directors })));
     // Italian has one word for both.
@@ -761,7 +735,7 @@ describe("page of a show", () => {
 
   let server: ReturnType<typeof mockApi>;
   beforeEach(() => {
-    server = mockApi();
+    server = mockApi({ signedIn: true });
   });
 
   /** The show as the server describes it, with something changed. */
@@ -776,7 +750,7 @@ describe("page of a show", () => {
     const say = (event: string) =>
       act(() => {
         const data = { type: "PLAYER_EVENT", data: { event, currentTime: 100, duration: 100, video_id: 1396 } };
-        window.dispatchEvent(new MessageEvent("message", { data, origin: window.location.origin, source: frame.contentWindow }));
+        window.dispatchEvent(new MessageEvent("message", { data, origin: "https://player.example.org", source: frame.contentWindow }));
       });
     return { say };
   };
@@ -816,10 +790,11 @@ describe("page of a show", () => {
   });
 
   it.each([
-    ["1", "Stai guardando questo"],
-    ["2", "Episodio scelto"],
-  ])("in season %s the list says of the episode: %s, as it has a video or not", async (number, text) => {
-    renderApp(await TvShowPage(props({ season: number, episode: "1" })));
+    ["with", "player.example.org", "Stai guardando questo"],
+    ["without", "", "Episodio scelto"],
+  ])("%s an external player (%s) the list says of the episode: %s", async (_case, domain, text) => {
+    vi.stubEnv("NEXT_PUBLIC_STREAMING_DOMAIN", domain);
+    renderApp(await TvShowPage(props({ season: "1", episode: "1" })));
     expect(screen.getByText(text)).toBeInTheDocument();
   });
 
@@ -842,15 +817,13 @@ describe("page of a show", () => {
     expect(unknown).toMatchObject({ title: "Film senza locandina", description: "Film", openGraph: { images: undefined } });
   });
 
-  /** Season 1 of the sample show has files, season 2 has none. */
   it.each([
-    ["1", true],
-    ["3", false],
-  ])("after episode %s the player offers the next one: %s, as it has a video or not", async (number, isOffered) => {
+    ["1", "S1:E2"],
+    ["3", "S2:E1"],
+  ])("after episode %s the player offers the next one, %s", async (number, following) => {
     const { say } = await playEpisode(props({ season: "1", episode: number }));
     say("ended");
-    expect(screen.queryByRole("group", { name: /^Prossimo episodio/ }) !== null).toBe(isOffered);
-    // Its page can be opened anyway.
+    expect(screen.getByRole("group", { name: /^Prossimo episodio/ })).toHaveTextContent(following);
     expect(screen.getByRole("link", { name: /^Episodio successivo/ })).toBeInTheDocument();
   });
 

@@ -19,7 +19,6 @@
     "search": "Search",
     "preferences": "Language and theme",
     "login": "Log in",
-    "signup": "Sign up",
     "account": "{initials}, {name}'s account",
     "profile": "My profile",
     "settings": "Settings",
@@ -40,9 +39,7 @@
   "footer": {
     "tagline": "The streaming platform as illegal as 💩 but as beautiful as the ☀️.",
     "rights": "© {year} Ciolaflix. All rights reserved.",
-    "madeBy": "Made with 💜 by Ciolaflix Team",
-    "tmdb": "This product uses the TMDB API but is not endorsed or certified by TMDB.",
-    "tmdbLogo": "The Movie Database (TMDB)"
+    "madeBy": "Made with 💜 by Ciolaflix Team"
   },
   "media": {
     "movie": "Movie",
@@ -191,19 +188,8 @@
     "nextEpisode": "Next episode, {episode}"
   },
   "player": {
-    "page": "Video player",
     "region": "Player: {title}",
     "close": "Close the player",
-    "play": "Play",
-    "pause": "Pause",
-    "mute": "Mute",
-    "unmute": "Unmute",
-    "volume": "Volume",
-    "seek": "Position",
-    "seekValue": "{current} of {total}",
-    "onlyFromStart": "This video can only be watched from the start.",
-    "fullscreen": "Full screen",
-    "exitFullscreen": "Exit full screen",
     "loading": "Loading",
     "resumeTitle": "Resume from {time}?",
     "resume": "Resume",
@@ -211,9 +197,6 @@
     "frame": "Video: {title}",
     "unavailableTitle": "Not available yet",
     "unavailableText": "The video for this title has not been added yet.",
-    "error": "The video is not loading",
-    "errorText": "Check your connection and try again. If it still does not load, the problem is in the video.",
-    "retry": "Try again",
     "notStarted": "The video has not started yet.",
     "reload": "Reload the video",
     "sessionEnded": "Your session has expired: your position is no longer being saved.",
@@ -225,14 +208,11 @@
     "stay": "Stay here",
     "stillWatching": "Are you still watching?",
     "continue": "Continue",
-    "stop": "I'm done",
-    "replay": "Watch again"
+    "stop": "I'm done"
   },
   "auth": {
     "loginTitle": "Welcome back",
     "loginIntro": "Log in to find your lists and pick up where you left off.",
-    "signupTitle": "Create your account",
-    "signupIntro": "Save the titles you care about and keep watching on any device.",
     "email": "Email",
     "password": "Password",
     "firstName": "First name",
@@ -241,18 +221,9 @@
     "showPassword": "Show {field}",
     "passwordHint": "At least 8 characters.",
     "loginSubmit": "Log in",
-    "signupSubmit": "Create account",
-    "noAccount": "Don't have an account?",
-    "hasAccount": "Already have an account?",
     "saveReason": {
-      "login": {
-        "favorites": "Log in to add <b>{title}</b> to your favorites.",
-        "watchlist": "Log in to add <b>{title}</b> to your watchlist."
-      },
-      "signup": {
-        "favorites": "Sign up to add <b>{title}</b> to your favorites.",
-        "watchlist": "Sign up to add <b>{title}</b> to your watchlist."
-      }
+      "favorites": "Log in to add <b>{title}</b> to your favorites.",
+      "watchlist": "Log in to add <b>{title}</b> to your watchlist."
     },
     "saved": {
       "favorites": "{title} is in your favorites.",
@@ -329,6 +300,7 @@
     "language": "Language",
     "createdAt": "Registered on",
     "roles": {
+      "superadmin": "Superadmin",
       "admin": "Administrator",
       "user": "User"
     },
@@ -336,7 +308,26 @@
     "emptyTitle": "No users found",
     "emptyText": "Try another name or email address.",
     "forbiddenTitle": "Restricted access",
-    "forbiddenText": "This page is for administrators only."
+    "forbiddenText": "This page is for administrators only.",
+    "cancel": "Cancel",
+    "create": "New user",
+    "createText": "The site sends no email: give them the address and the password to log in with yourself.",
+    "createSubmit": "Create account",
+    "created": "{name}'s account has been created.",
+    "actions": "Actions",
+    "actionsFor": "Actions for {name}",
+    "rename": "Edit name",
+    "renameSubmit": "Save",
+    "renamed": "Name saved: {name}.",
+    "password": "New password",
+    "passwordText": "{name} will have to log in again on every device. The site sends no email: give them the new password yourself.",
+    "passwordSubmit": "Change password",
+    "passwordSet": "{name}'s password has been changed.",
+    "delete": "Delete",
+    "deleteTitle": "Delete {name}'s account?",
+    "deleteText": "The account {email} and everything saved in it are erased. This cannot be undone.",
+    "deleteSubmit": "Delete forever",
+    "deleted": "{name}'s account has been deleted."
   },
   "notFound": {
     "title": "Page not found",

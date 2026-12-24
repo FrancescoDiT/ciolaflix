@@ -1,5 +1,5 @@
 import { createEvent, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mockApi } from "@/test/api";
 import { renderApp } from "@/test/render";
 import type { Featured } from "./featured";
@@ -197,12 +197,15 @@ describe("featured titles", () => {
 });
 
 describe("what the featured titles offer", () => {
+  beforeEach(() => vi.stubEnv("NEXT_PUBLIC_STREAMING_DOMAIN", "player.example.org"));
+  afterEach(() => vi.unstubAllEnvs());
+
   const details = () => within(visibleScene()).getByRole("link", { name: "Scopri di più" });
   const play = () => within(visibleScene()).queryByRole("link", { name: /^(Guarda|Riprendi)/ });
   const seasons = [{ seasonNumber: 1, name: "Stagione 1", episodeCount: 3 }];
   const show = { firstEpisode: { seasonNumber: 1, episodeNumber: 1 }, seasons, season: null };
   /** The demo user has left both halfway, the show at the second episode. */
-  const PLAYABLE = [media(27205, "Inception", "movie", { kind: "mp4" }), media(1396, "Breaking Bad", "tv", { kind: "mp4", show })];
+  const PLAYABLE = [media(27205, "Inception", "movie", {}), media(1396, "Breaking Bad", "tv", { show })];
 
   it("a title with a video starts from here, one without leads to its page", async () => {
     const { user } = open([...PLAYABLE, media(3, "Tre")]);

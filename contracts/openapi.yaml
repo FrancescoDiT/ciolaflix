@@ -1,12 +1,13 @@
 openapi: 3.0.3
 info:
   title: Ciolaflix API
-  version: 2.0.0
+  version: 3.0.0
   description: |
     Single source of truth between `frontend/` and `backend/`. Rules for changes in `contracts/README.md`.
 
     - **Session**: HttpOnly cookies set by the server. Tokens never appear in bodies. A session ends after a period
       without use and in any case at a fixed date; the server can also close it at any time, with immediate effect.
+      Everything except `/auth/**` requires one: accounts are created only by an administrator.
     - **CSRF**: every method other than GET requires the `X-XSRF-TOKEN` header, copied from the readable cookie
       `XSRF-TOKEN`. The cookie comes from `GET /auth/csrf`.
     - **Language**: catalogue data depends on the `locale` parameter (`it` or `en`).
@@ -20,17 +21,15 @@ servers:
     description: Same origin as the frontend, through a reverse proxy
 tags:
   - name: Auth
-    description: Sign-up and session
+    description: Session
   - name: Profile
     description: Data and preferences of the current user
   - name: Catalog
     description: Movies and TV shows, with data provided by TMDB
   - name: Library
     description: Favourites, watchlist and progress
-  - name: Playback
-    description: Playable source of a title
   - name: Admin
-    description: Operations restricted to users with the `admin` role
+    description: User management, restricted to the `admin` and `superadmin` roles
 security:
   - sessionCookie: []
 paths:
@@ -42,24 +41,6 @@ paths:
       security: []
       responses:
         '204': { description: Cookie set }
-        default: { $ref: '#/components/responses/Problem' }
-  /auth/signup:
-    post:
-      tags: [Auth]
-      operationId: signup
-      summary: Creates an account and opens the session
-      security: []
-      parameters: [{ $ref: '#/components/parameters/Csrf' }]
-      requestBody:
-        required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/SignupRequest' } } }
-      responses:
-        '201':
-          description: Account created. The session cookies are set.
-          content: { application/json: { schema: { $ref: '#/components/schemas/UserProfile' } } }
-        '400': { $ref: '#/components/responses/ValidationFailed' }
-        '409': { $ref: '#/components/responses/EmailTaken' }
-        '429': { $ref: '#/components/responses/TooManyRequests' }
         default: { $ref: '#/components/responses/Problem' }
   /auth/login:
     post:
@@ -181,7 +162,6 @@ paths:
       operationId: getTrending
       summary: Trending titles of the week
       description: Without `mediaType` it returns movies and TV shows together. People are always excluded.
-      security: []
       parameters:
         - $ref: '#/components/parameters/MediaTypeFilter'
         - $ref: '#/components/parameters/Page'
@@ -191,6 +171,7 @@ paths:
           description: Page of titles
           content: { application/json: { schema: { $ref: '#/components/schemas/MediaPage' } } }
         '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '502': { $ref: '#/components/responses/UpstreamUnavailable' }
         default: { $ref: '#/components/responses/Problem' }
   /catalog/collections/{collection}:
@@ -199,7 +180,6 @@ paths:
       operationId: getCollection
       summary: Predefined collection of movies or TV shows
       description: "`latest` means in the cinemas of the country of the language for movies, on the air for TV shows."
-      security: []
       parameters:
         - name: collection
           in: path
@@ -214,7 +194,6 @@ paths:
       tags: [Catalog]
       operationId: getGenres
       summary: Localised genres
-      security: []
       parameters:
         - $ref: '#/components/parameters/MediaTypeRequired'
         - $ref: '#/components/parameters/Locale'
@@ -225,6 +204,7 @@ paths:
             application/json:
               schema: { type: array, items: { $ref: '#/components/schemas/Genre' } }
         '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '502': { $ref: '#/components/responses/UpstreamUnavailable' }
         default: { $ref: '#/components/responses/Problem' }
   /catalog/discover:
@@ -233,7 +213,6 @@ paths:
       operationId: discover
       summary: Titles of a genre
       description: The most popular first, without those that have only a few votes.
-      security: []
       parameters:
         - $ref: '#/components/parameters/MediaTypeRequired'
         - name: genreId
@@ -248,7 +227,6 @@ paths:
       tags: [Catalog]
       operationId: searchCatalog
       summary: Searches movies and TV shows
-      security: []
       parameters:
         - name: q
           in: query
@@ -262,7 +240,6 @@ paths:
       tags: [Catalog]
       operationId: getMovie
       summary: Movie detail
-      security: []
       parameters:
         - $ref: '#/components/parameters/TmdbId'
         - $ref: '#/components/parameters/Locale'
@@ -270,6 +247,7 @@ paths:
         '200':
           description: Movie
           content: { application/json: { schema: { $ref: '#/components/schemas/MovieDetail' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '502': { $ref: '#/components/responses/UpstreamUnavailable' }
         default: { $ref: '#/components/responses/Problem' }
@@ -278,7 +256,6 @@ paths:
       tags: [Catalog]
       operationId: getTvShow
       summary: TV show detail
-      security: []
       parameters:
         - $ref: '#/components/parameters/TmdbId'
         - $ref: '#/components/parameters/Locale'
@@ -286,6 +263,7 @@ paths:
         '200':
           description: TV show
           content: { application/json: { schema: { $ref: '#/components/schemas/TvShowDetail' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '502': { $ref: '#/components/responses/UpstreamUnavailable' }
         default: { $ref: '#/components/responses/Problem' }
@@ -294,7 +272,6 @@ paths:
       tags: [Catalog]
       operationId: getSeason
       summary: Episodes of a season
-      security: []
       parameters:
         - $ref: '#/components/parameters/TmdbId'
         - name: seasonNumber
@@ -306,6 +283,7 @@ paths:
         '200':
           description: Season
           content: { application/json: { schema: { $ref: '#/components/schemas/SeasonDetail' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '502': { $ref: '#/components/responses/UpstreamUnavailable' }
         default: { $ref: '#/components/responses/Problem' }
@@ -458,36 +436,12 @@ paths:
               schema: { type: array, items: { $ref: '#/components/schemas/Progress' } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         default: { $ref: '#/components/responses/Problem' }
-  /playback/{mediaType}/{tmdbId}:
-    get:
-      tags: [Playback]
-      operationId: getPlayback
-      summary: Playable source
-      description: |
-        Returns a file from the operator's authorised library. With `kind: none` there is no file for the
-        title and the client shows the "not available" state.
-      security: []
-      parameters:
-        - $ref: '#/components/parameters/MediaTypePath'
-        - $ref: '#/components/parameters/TmdbId'
-        - name: seasonNumber
-          in: query
-          schema: { type: integer, minimum: 0 }
-        - name: episodeNumber
-          in: query
-          schema: { type: integer, minimum: 1 }
-      responses:
-        '200':
-          description: Source
-          content: { application/json: { schema: { $ref: '#/components/schemas/PlaybackSource' } } }
-        '400': { $ref: '#/components/responses/ValidationFailed' }
-        default: { $ref: '#/components/responses/Problem' }
   /admin/users:
     get:
       tags: [Admin]
       operationId: getUsers
       summary: Registered users, most recent first
-      description: Pages of 20 items. Restricted to the `admin` role; other users get a 403 `FORBIDDEN`.
+      description: Pages of 20 items. Restricted to administrators; other users get a 403 `FORBIDDEN`.
       parameters:
         - name: q
           in: query
@@ -501,6 +455,74 @@ paths:
         '400': { $ref: '#/components/responses/ValidationFailed' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Admin]
+      operationId: createUser
+      summary: Creates an account
+      description: |
+        Whoever creates or manages an account must have a higher role: an `admin` acts on users, the `superadmin` on
+        users and admins. Otherwise 403 `FORBIDDEN`, also for one's own account. The `superadmin` is never created,
+        changed or deleted from here.
+      parameters: [{ $ref: '#/components/parameters/Csrf' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CreateUserRequest' } } }
+      responses:
+        '201':
+          description: Account created
+          content: { application/json: { schema: { $ref: '#/components/schemas/AdminUser' } } }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/EmailTaken' }
+        default: { $ref: '#/components/responses/Problem' }
+  /admin/users/{userId}:
+    parameters: [{ $ref: '#/components/parameters/UserId' }]
+    patch:
+      tags: [Admin]
+      operationId: updateUser
+      summary: Updates only the fields sent of someone else's account
+      parameters: [{ $ref: '#/components/parameters/Csrf' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/UpdateUserRequest' } } }
+      responses:
+        '200':
+          description: Account updated
+          content: { application/json: { schema: { $ref: '#/components/schemas/AdminUser' } } }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [Admin]
+      operationId: deleteUser
+      summary: Permanently deletes someone else's account with its lists, progress and sessions
+      parameters: [{ $ref: '#/components/parameters/Csrf' }]
+      responses:
+        '204': { description: Account deleted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Problem' }
+  /admin/users/{userId}/password:
+    parameters: [{ $ref: '#/components/parameters/UserId' }]
+    put:
+      tags: [Admin]
+      operationId: setUserPassword
+      summary: Sets a new password for someone else's account and closes all its sessions
+      parameters: [{ $ref: '#/components/parameters/Csrf' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SetPasswordRequest' } } }
+      responses:
+        '204': { description: Password set }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         default: { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
@@ -526,6 +548,11 @@ components:
       in: path
       required: true
       schema: { type: integer, format: int64, minimum: 1 }
+    UserId:
+      name: userId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
     MediaTypePath:
       name: mediaType
       in: path
@@ -583,15 +610,6 @@ components:
       properties:
         field: { type: string, example: password }
         rule: { type: string, description: 'Name of the violated constraint, translatable by the client', example: Size }
-    SignupRequest:
-      type: object
-      required: [email, password, firstName, lastName]
-      properties:
-        email: { type: string, format: email, maxLength: 254 }
-        password: { $ref: '#/components/schemas/NewPassword' }
-        firstName: { type: string, minLength: 1, maxLength: 80 }
-        lastName: { type: string, minLength: 1, maxLength: 80 }
-        preferredLocale: { $ref: '#/components/schemas/Locale' }
     NewPassword: { type: string, format: password, minLength: 8, maxLength: 72, description: 'At most 72 UTF-8 bytes, the BCrypt limit' }
     ChangePasswordRequest:
       type: object
@@ -630,7 +648,7 @@ components:
         role: { $ref: '#/components/schemas/UserRole' }
     UserRole:
       type: string
-      enum: [user, admin]
+      enum: [user, admin, superadmin]
       description: The client uses it only to show or hide entries; the server always decides authorisation
     AdminUser:
       type: object
@@ -643,6 +661,27 @@ components:
         preferredLocale: { $ref: '#/components/schemas/Locale' }
         role: { $ref: '#/components/schemas/UserRole' }
         createdAt: { type: string, format: date-time }
+    CreateUserRequest:
+      type: object
+      required: [email, password, firstName, lastName]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        password: { $ref: '#/components/schemas/NewPassword' }
+        firstName: { type: string, minLength: 1, maxLength: 80 }
+        lastName: { type: string, minLength: 1, maxLength: 80 }
+        preferredLocale: { $ref: '#/components/schemas/Locale' }
+        role: { type: string, enum: [user, admin], default: user }
+    UpdateUserRequest:
+      type: object
+      minProperties: 1
+      properties:
+        firstName: { type: string, minLength: 1, maxLength: 80 }
+        lastName: { type: string, minLength: 1, maxLength: 80 }
+    SetPasswordRequest:
+      type: object
+      required: [password]
+      properties:
+        password: { $ref: '#/components/schemas/NewPassword' }
     UserPage:
       type: object
       required: [items, page, totalPages, totalItems]
@@ -788,9 +827,3 @@ components:
         page: { type: integer }
         totalPages: { type: integer }
         totalItems: { type: integer }
-    PlaybackSource:
-      type: object
-      required: [kind, url]
-      properties:
-        kind: { type: string, enum: [hls, mp4, none] }
-        url: { type: string, nullable: true, description: Set for `hls` and `mp4` }

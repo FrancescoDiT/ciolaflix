@@ -23,6 +23,11 @@ public final class UserMapper {
                 toLocale(user.preferredLocale()), toContract(user.role()), user.createdAt().atOffset(ZoneOffset.UTC));
     }
 
+    public static AdminUser toAdminUser(User user) {
+        return toAdminUser(new UserRepository.Summary(user.getId(), user.getEmail(), user.getFirstName(),
+                user.getLastName(), user.getPreferredLocale(), user.getRole(), user.getCreatedAt()));
+    }
+
     public static Language toLanguage(Locale locale) {
         return Language.valueOf(locale.name());
     }

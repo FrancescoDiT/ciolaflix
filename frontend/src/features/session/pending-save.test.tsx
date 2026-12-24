@@ -6,14 +6,14 @@ import { LibraryButton } from "@/components/media/library-buttons";
 import { AuthReason } from "@/features/account/auth-reason";
 import { GuestOnly } from "@/features/account/guest-only";
 import { LoginForm } from "@/features/account/login-form";
-import { SignupForm } from "@/features/account/signup-form";
-import { SwitchAuthLink } from "@/features/account/switch-auth-link";
 import { api, csrf } from "@/lib/api/browser";
 import { ADMIN_EMAIL, ADMIN_PASSWORD, DEMO_EMAIL, DEMO_PASSWORD } from "@/mocks/accounts";
 import { problem } from "@/mocks/handlers";
 import { mockApi } from "@/test/api";
 import { goTo, navigation } from "@/test/navigation";
 import { renderApp } from "@/test/render";
+
+vi.mock("@/lib/hard-navigate", () => ({ reloadPage: vi.fn() }));
 
 const MATRIX = { mediaType: "movie", tmdbId: 603 } as const;
 const ORDINARY = "Accedi per ritrovare le tue liste.";
@@ -44,22 +44,9 @@ function openLogin(url: string) {
   return renderApp(
     <GuestOnly>
       <p data-testid="reason">
-        <AuthReason page="login">{ORDINARY}</AuthReason>
+        <AuthReason>{ORDINARY}</AuthReason>
       </p>
       <LoginForm />
-      <SwitchAuthLink to="/signup">Registrati</SwitchAuthLink>
-    </GuestOnly>,
-  );
-}
-
-function openSignup(url: string) {
-  visit(url);
-  return renderApp(
-    <GuestOnly>
-      <p data-testid="reason">
-        <AuthReason page="signup">Crea un account.</AuthReason>
-      </p>
-      <SignupForm />
     </GuestOnly>,
   );
 }
@@ -82,24 +69,6 @@ describe("a guest who presses the heart", () => {
     await login(user);
     expect(server.state.accounts[0]?.favorites).toContainEqual(MATRIX);
     expect(navigation.router.replace.mock.calls[0]?.[0]).toBe("/it/movies/603");
-    expect(await screen.findByText("Matrix è nei tuoi preferiti.")).toBeInTheDocument();
-  });
-
-  it("keeps the reason when they sign up instead", async () => {
-    const server = mockApi();
-    const page = openLogin(await pressHeart());
-    const signup = page.getByRole("link", { name: "Registrati" }).getAttribute("href") ?? "";
-    visit(signup);
-    page.unmount();
-
-    const { user } = openSignup(signup);
-    expect(screen.getByTestId("reason")).toHaveTextContent("Registrati per salvare Matrix nei preferiti.");
-    await user.type(screen.getByLabelText("Nome"), "Ada");
-    await user.type(screen.getByLabelText("Cognome"), "Example");
-    await user.type(screen.getByLabelText("Email"), "ada@example.com");
-    await user.type(screen.getByLabelText("Password"), "long-password");
-    await user.click(screen.getByRole("button", { name: "Crea account" }));
-    await waitFor(() => expect(server.state.accounts[2]?.favorites).toEqual([MATRIX]));
     expect(await screen.findByText("Matrix è nei tuoi preferiti.")).toBeInTheDocument();
   });
 

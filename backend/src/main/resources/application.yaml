@@ -34,7 +34,7 @@ logging:
   pattern:
     correlation: "[%X{traceId:-}] "
   level:
-    # It would write the values that violate a constraint, such as the email of a duplicate sign-up
+    # It would write the values that violate a constraint, such as the email of a duplicate account
     org.hibernate.orm.jdbc.error: "off"
 ciolaflix:
   cookies:
@@ -56,7 +56,6 @@ ciolaflix:
     window: 15m
     login-per-account: 10
     login-per-ip: 50
-    signup-per-ip: ${SIGNUP_LIMIT_PER_IP:20}
     refresh-per-session: 20
     password-per-session: 10
     saves-per-minute: 60
@@ -66,6 +65,3 @@ ciolaflix:
     connect-timeout: 2s
     read-timeout: 5s
     max-concurrency: 8
-  playback:
-    manifest: ${PLAYBACK_MANIFEST:}
-    media-domain: ${MEDIA_DOMAIN:}

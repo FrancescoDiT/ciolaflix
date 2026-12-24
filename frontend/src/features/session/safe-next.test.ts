@@ -12,6 +12,7 @@ it.each([
   ["/\t/evil.example.com", "/"],
   ["javascript:alert(1)", "/"],
   ["/login?next=/login", "/"],
+  ["/it/login", "/"],
   [null, "/"],
 ])("%j leads to %s", (value, expected) => expect(safeNext(value)).toBe(expected));
 

@@ -12,7 +12,6 @@ const GRADIENT =
 it("no gradient in the source or in the images", () => {
   const files = globSync(["src/**/*.{ts,tsx,css,svg}", "public/**/*.svg"]).filter((file) => !file.endsWith("flat-colours.test.ts"));
   expect(files.length).toBeGreaterThan(50);
-  expect(files).toContain("public/tmdb-white.svg");
   const found = files.flatMap((file) =>
     readFileSync(file, "utf8")
       .split("\n")

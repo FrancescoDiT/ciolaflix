@@ -19,8 +19,8 @@ import org.springframework.web.util.WebUtils;
 
 /**
  * Authenticates from the access cookie. oauth2ResourceServer is not used because it exempts requests with a token from
- * the CSRF check, and here the token travels in a cookie. An invalid token counts as no token. Public routes do not need
- * the user, so they skip the check and keep working without a database.
+ * the CSRF check, and here the token travels in a cookie. An invalid token counts as no token. The few public routes,
+ * sign-in and health, do not need the user, so they skip the check.
  */
 class AccessTokenFilter extends OncePerRequestFilter {
 

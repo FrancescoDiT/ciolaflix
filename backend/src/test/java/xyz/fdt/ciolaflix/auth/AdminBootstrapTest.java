@@ -22,17 +22,29 @@ class AdminBootstrapTest extends IntegrationTest {
     AuthService auth;
 
     @Test
-    void createsTheFirstAdministratorOnce() throws Exception {
+    void createsTheSuperadminOnce() throws Exception {
         start("Root@Example.com", PASSWORD);
         start("root@example.com", "");
         ApiClient client = new ApiClient(mvc);
         client.post("/auth/login", "{\"email\":\"root@example.com\",\"password\":\"" + PASSWORD + "\"}")
-                .andExpect(status().isOk()).andExpect(jsonPath("$.role").value("admin"));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.role").value("superadmin"));
         client.get("/admin/users").andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(1));
     }
 
     @Test
-    void neverPromotesAnExistingUser() throws Exception {
+    void theAdministratorOfThatEmailBecomesTheSuperadminWithTheSamePassword() throws Exception {
+        ApiClient client = new ApiClient(mvc).signedUp("root@example.com");
+        ApiClient other = new ApiClient(mvc).signedUp("other@example.com");
+        jdbc.update("update users set role = 'ADMIN'");
+        start("Root@Example.com", "");
+        client.get("/me").andExpect(jsonPath("$.role").value("superadmin"));
+        other.get("/me").andExpect(jsonPath("$.role").value("admin"));
+        new ApiClient(mvc).post("/auth/login", "{\"email\":\"root@example.com\",\"password\":\"correct horse\"}")
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void neverPromotesARegularUser() throws Exception {
         ApiClient client = new ApiClient(mvc).signedUp("root@example.com");
         start("root@example.com", PASSWORD);
         client.get("/me").andExpect(jsonPath("$.role").value("user"));

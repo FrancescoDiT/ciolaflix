@@ -16,11 +16,6 @@ export function positiveInt(value: SearchParam): number | undefined {
   return number > 0 ? number : undefined;
 }
 
-/** Like positiveInt but allows zero: season 0 holds the specials. */
-export function nonNegativeInt(value: SearchParam): number | undefined {
-  return firstParam(value) === "0" ? 0 : positiveInt(value);
-}
-
 /** Page number always within the contract's limits. */
 export function pageParam(value: SearchParam): number {
   return Math.min(positiveInt(value) ?? 1, MAX_PAGE);

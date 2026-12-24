@@ -4,30 +4,12 @@ services:
     build: { context: ., dockerfile: e2e/Dockerfile, target: tmdb }
     networks: [web]
 
-  fixtures:
-    build: { context: ., dockerfile: e2e/Dockerfile, target: tmdb }
-    user: root
-    command: ["cp", "-r", "/app/fixtures/.", "/media/"]
-    volumes: ["media:/media"]
-    network_mode: none
-
-  # The separate platform for the videos, used in the second run
-  storage:
-    image: caddy:2-alpine
-    configs: [{ source: storage, target: /etc/caddy/Caddyfile }]
-    volumes: ["media:/srv/media:ro"]
-    networks: { web: { aliases: [media.example.org] } }
-    depends_on:
-      fixtures: { condition: service_completed_successfully }
-
   backend:
     environment:
       TMDB_API_URL: http://tmdb:4000
       ACCESS_TOKEN_TTL: 5s
-      SIGNUP_LIMIT_PER_IP: 1000
     depends_on:
       tmdb: { condition: service_healthy }
-      fixtures: { condition: service_completed_successfully }
 
   proxy:
     ports: !reset []
@@ -41,14 +23,4 @@ services:
       BASE_URL: http://proxy:8088
       ADMIN_EMAIL: ${ADMIN_EMAIL}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD}
-      MEDIA_DOMAIN: ${MEDIA_DOMAIN:-}
     networks: [web]
-
-configs:
-  storage:
-    content: |
-      media.example.org {
-        tls internal
-        root * /srv
-        file_server
-      }

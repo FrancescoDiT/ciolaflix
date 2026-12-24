@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { expect, openSearch, playerOf, saveProgress, signInAsAdmin, signUp, test } from "./fixtures";
+import { expect, openSearch, saveProgress, test } from "./fixtures";
 
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
 
@@ -14,7 +14,7 @@ type CheckOptions = {
   within?: string;
 };
 
-/** Every rule on the page and on the player in its frame, then the width of the page. */
+/** Every rule on the page, then its width. */
 async function check(page: Page, { isMenuOpen = false, within }: CheckOptions = {}) {
   // In its own place, at the end of the page, the bar of the phones covers nothing. Elsewhere it hides part of what is below it.
   await page.evaluate(() => {
@@ -39,7 +39,7 @@ async function checkOpenList(page: Page) {
   await check(page, { within: "[role=listbox]" });
 }
 
-const PUBLIC_PAGES = [
+const PAGES = [
   "/it",
   "/en",
   "/it/movies",
@@ -54,8 +54,7 @@ const PUBLIC_PAGES = [
   "/it/movies/999001",
   "/it/movies/603?play=1",
   "/it/tv/1396",
-  "/it/login",
-  "/en/signup",
+  "/it/tv/1396?season=1&episode=1",
   "/it/does-not-exist",
 ];
 
@@ -63,7 +62,7 @@ for (const theme of ["dark", "light"]) {
   test.describe(`${theme} theme`, () => {
     test.beforeEach(({ page }) => page.addInitScript((value) => localStorage.setItem("theme", value), theme));
 
-    for (const path of PUBLIC_PAGES) {
+    for (const path of PAGES) {
       test(path, async ({ page }) => {
         await page.goto(path);
         await expect(page.locator("html")).toHaveClass(new RegExp(theme));
@@ -72,20 +71,21 @@ for (const theme of ["dark", "light"]) {
       });
     }
 
-    for (const path of ["/it/movies/27205?play=1", "/it/tv/1396?season=1&episode=1"]) {
-      test(path, async ({ page }) => {
-        await page.goto(path);
-        // Without a click the browser almost always stops the video from starting by itself, but not every time.
-        await expect(playerOf(page).frame.getByRole("button", { name: /^(Riproduci|Pausa)$/ }).first()).toBeVisible();
+    test.describe("login page", () => {
+      test.use({ visitor: "guest" });
+
+      test("as it opens, with its menu, and with errors", async ({ page }) => {
+        await page.goto("/it/login");
+        await expect(page.getByLabel("Email")).toBeVisible();
+        await check(page);
+        await page.getByRole("button", { name: "Lingua e tema" }).click();
+        await expect(page.getByRole("menu")).toBeVisible();
+        await check(page, { isMenuOpen: true });
+        await page.keyboard.press("Escape");
+        await page.locator("main").getByRole("button", { name: "Accedi" }).click();
+        await expect(page.getByText("Campo obbligatorio.").first()).toBeVisible();
         await check(page);
       });
-    }
-
-    test("forms with errors", async ({ page }) => {
-      await page.goto("/it/signup");
-      await page.getByRole("button", { name: "Crea account" }).click();
-      await expect(page.getByText("Campo obbligatorio.").first()).toBeVisible();
-      await check(page);
     });
 
     test("search dialog", async ({ page }) => {
@@ -99,12 +99,8 @@ for (const theme of ["dark", "light"]) {
       await check(page);
     });
 
-    test("menus of a guest and of a user", async ({ page }) => {
+    test("menu of a user", async ({ page }) => {
       await page.goto("/it/movies");
-      await page.getByRole("button", { name: "Lingua e tema" }).click();
-      await expect(page.getByRole("menu")).toBeVisible();
-      await check(page, { isMenuOpen: true });
-      await signUp(page, "/movies");
       await page.getByRole("button", { name: /account di Ada/ }).click();
       await expect(page.getByRole("menu")).toBeVisible();
       await check(page, { isMenuOpen: true });
@@ -117,7 +113,7 @@ for (const theme of ["dark", "light"]) {
     });
 
     test("profile and settings", async ({ page }) => {
-      await signUp(page, "/profile");
+      await page.goto("/it/profile");
       await expect(page.getByText("Non hai ancora preferiti")).toBeVisible();
       await check(page);
       await page.goto("/it/settings");
@@ -129,7 +125,6 @@ for (const theme of ["dark", "light"]) {
     });
 
     test("started titles, and the message after taking one off", async ({ page }) => {
-      await signUp(page);
       await saveProgress(page, "movie/27205", { positionSeconds: 12, durationSeconds: 30 });
       await saveProgress(page, "tv/1396", { positionSeconds: 30, durationSeconds: 30, seasonNumber: 1, episodeNumber: 1 });
       await page.goto("/it/profile?tab=progress");
@@ -139,48 +134,41 @@ for (const theme of ["dark", "light"]) {
       await expect(page.getByRole("region", { name: "Episodi" })).toContainText("Visto");
       await check(page);
       await page.goto("/it");
+      await expect(page.getByRole("heading", { level: 1 })).toBeAttached();
       await page.getByRole("button", { name: "Togli Inception da Continua a guardare" }).click();
       await expect(page.getByRole("button", { name: "Annulla" })).toBeVisible();
       await check(page);
     });
 
-    test("question about where to start from", async ({ page }) => {
-      await signUp(page);
-      await saveProgress(page, "movie/27205", { positionSeconds: 12, durationSeconds: 30 });
-      await saveProgress(page, "tv/1396", { positionSeconds: 9, durationSeconds: 30, seasonNumber: 1, episodeNumber: 2 });
-      for (const path of ["/it/movies/27205?play=1", "/it/tv/1396?season=1&episode=2"]) {
-        await page.goto(path);
-        await expect(page.getByRole("group", { name: /^Riprendi da/ })).toBeVisible();
+    test.describe("user list", () => {
+      test.use({ visitor: "superadmin" });
+
+      test("with its dialogs", async ({ page }) => {
+        await page.goto("/it/admin/users?q=demo");
+        await expect(page.getByRole("table")).toBeVisible();
         await check(page);
-      }
-    });
 
-    test("next episode", async ({ page }) => {
-      await page.goto("/it/tv/1396");
-      await page.getByRole("link", { name: "Guarda S1:E1" }).click();
-      const { seek, frame } = playerOf(page);
-      await expect(frame.getByRole("button", { name: "Pausa" })).toBeVisible();
-      await seek.press("End");
-      // With the focus on the card the countdown waits.
-      await page.getByRole("button", { name: "Guarda ora" }).focus();
-      await expect(frame.getByRole("button", { name: "Rivedi" })).toBeVisible();
-      await check(page);
-    });
+        await page.getByRole("button", { name: "Nuovo utente" }).click();
+        const dialog = page.getByRole("dialog", { name: "Nuovo utente" });
+        await dialog.getByRole("button", { name: "Crea account" }).click();
+        await expect(dialog.getByText("Campo obbligatorio.")).toHaveCount(4);
+        await check(page);
+        await dialog.getByRole("combobox", { name: "Ruolo" }).click();
+        await checkOpenList(page);
+        await page.keyboard.press("Escape");
+        await dialog.getByRole("button", { name: "Annulla" }).click();
 
-    test("user list", async ({ page }) => {
-      await signInAsAdmin(page, "/admin/users");
-      await expect(page.getByRole("table")).toBeVisible();
-      await check(page);
+        for (const [action, role] of [["Modifica nome", "dialog"], ["Nuova password", "dialog"], ["Elimina", "alertdialog"]] as const) {
+          await page.getByRole("button", { name: "Azioni per Demo User" }).click();
+          await expect(page.getByRole("menu")).toBeVisible();
+          await check(page, { isMenuOpen: true });
+          await page.getByRole("menuitem", { name: action }).click();
+          await expect(page.getByRole(role)).toBeVisible();
+          await check(page);
+          await page.getByRole("button", { name: "Annulla" }).click();
+          await expect(page.getByRole(role)).toBeHidden();
+        }
+      });
     });
   });
 }
-
-test("player pages by themselves", async ({ page }) => {
-  await page.goto("/embed/movie/27205?lang=en");
-  // As above: the video can start by itself.
-  await expect(page.getByRole("button", { name: /^(Play|Pause)$/ }).first()).toBeVisible();
-  await check(page);
-  await page.goto("/embed/tv/1396/2/1?lang=it");
-  await expect(page.getByRole("heading", { name: "Non ancora disponibile" })).toBeVisible();
-  await check(page);
-});

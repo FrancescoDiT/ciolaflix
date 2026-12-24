@@ -11,7 +11,7 @@ let comeClose: () => void;
 let user: ReturnType<typeof renderApp>["user"];
 
 beforeEach(() => {
-  server = mockApi();
+  server = mockApi({ signedIn: true });
   vi.stubGlobal(
     "IntersectionObserver",
     class {
