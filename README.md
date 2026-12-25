@@ -32,6 +32,19 @@ In production, put the site behind a proxy that handles HTTPS: remove `COOKIES_S
 
 An installation from before the new data model is updated by following [`docs/UPDATE.md`](docs/UPDATE.md).
 
+### ZimaOS
+
+At every release GitHub builds the images of the backend, the frontend and the proxy for amd64 and publishes them to ghcr.io.
+[`compose.zimaos.yaml`](compose.zimaos.yaml) runs the full system from them, without the source code:
+
+1. Copy the file and replace every `change-me`. The comments say what each value is.
+2. In ZimaOS choose **+**, then *Install a customized app*, then *Import*, and paste it.
+
+The site is on port 8088 of the server, with a new and empty database in `/DATA/AppData/ciolaflix/db`. The published frontend is
+built with `NEXT_PUBLIC_STREAMING_DOMAIN` empty, so no title can be played: see below.
+
+To update, open the settings of the app in ZimaOS and save them: it pulls the images again.
+
 ### Playback
 
 There are no trailers. Titles are played by an external iframe player, set with `NEXT_PUBLIC_STREAMING_DOMAIN` in `.env`: the

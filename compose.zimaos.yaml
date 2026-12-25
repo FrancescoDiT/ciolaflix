@@ -1,0 +1,85 @@
+# Full system from the published images, to import in ZimaOS: see README.md.
+# First replace every change-me below, keeping the single quotes. Do not use the characters $ ' " = in the values: ZimaOS
+# could change them.
+name: ciolaflix
+services:
+  # The proxy. It has the name of the app, as ZimaOS expects from the service that opens in the browser.
+  ciolaflix:
+    image: ghcr.io/francescodit/ciolaflix-proxy:latest
+    restart: unless-stopped
+    environment:
+      # Behind a proxy that handles HTTPS: its IP or network
+      OUTER_PROXY: 127.0.0.1/32
+    ports:
+      - target: 8088
+        published: "8088"
+        protocol: tcp
+    networks: [ciolaflix]
+    depends_on:
+      backend: { condition: service_healthy }
+      frontend: { condition: service_healthy }
+
+  backend:
+    image: ghcr.io/francescodit/ciolaflix-backend:latest
+    restart: unless-stopped
+    stop_grace_period: 35s
+    environment:
+      # Chosen on the first start. Generate it with: openssl rand -hex 24
+      DB_PASSWORD: &db_password 'change-me'
+      # At least 32 bytes. Generate it with: openssl rand -hex 32
+      JWT_SECRET: 'change-me'
+      # TMDB "API Read Access Token": https://www.themoviedb.org/settings/api
+      TMDB_API_TOKEN: 'change-me'
+      # The superadmin, created on the first start. Password of at least 12 characters.
+      ADMIN_EMAIL: 'change-me'
+      ADMIN_PASSWORD: 'change-me'
+      # "true" when the site is opened over HTTPS. Over plain HTTP nobody could log in with it.
+      COOKIES_SECURE: "false"
+      DB_URL: jdbc:mariadb://db:3306/ciolaflix
+      DB_USERNAME: ciolaflix
+      TRUSTED_PROXIES: '10\..+|192\.168\..+|172\.(1[6-9]|2[0-9]|3[01])\..+'
+    networks: [ciolaflix, data]
+    depends_on:
+      db: { condition: service_healthy }
+
+  frontend:
+    image: ghcr.io/francescodit/ciolaflix-frontend:latest
+    restart: unless-stopped
+    environment:
+      BACKEND_INTERNAL_URL: http://backend:8080
+    networks: [ciolaflix]
+
+  db:
+    image: mariadb:11.8
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: ciolaflix
+      MARIADB_USER: ciolaflix
+      MARIADB_PASSWORD: *db_password
+      MARIADB_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - type: bind
+        source: /DATA/AppData/ciolaflix/db
+        target: /var/lib/mysql
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      start_period: 60s
+      retries: 5
+
+# Named on every service: without it ZimaOS uses Docker's default network, where the services cannot find each other
+networks:
+  ciolaflix: {}
+  data:
+    internal: true
+
+x-casaos:
+  main: ciolaflix
+  scheme: http
+  port_map: "8088"
+  index: /
+  icon: https://raw.githubusercontent.com/FrancescoDiT/ciolaflix/main/frontend/public/favicon-48x48.png
+  title:
+    en_us: Ciolaflix
