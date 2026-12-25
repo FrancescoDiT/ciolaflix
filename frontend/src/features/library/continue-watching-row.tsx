@@ -4,12 +4,12 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect } from "react";
 import { MediaRow } from "@/components/media/media-row";
+import { useStreamingOrigin } from "@/components/providers";
 import { RowSkeleton } from "@/components/media/skeletons";
 import { useSession } from "@/features/session/use-session";
 import { api } from "@/lib/api/browser";
 import { unwrap } from "@/lib/api/errors";
 import type { AppLocale, ProgressPage } from "@/lib/api/types";
-import { streamingOrigin } from "@/lib/csp";
 import { queryKeys } from "@/lib/query-keys";
 import { ProgressCard } from "./progress-card";
 import { rememberProgress } from "./progress-hint";
@@ -46,17 +46,18 @@ export function ContinueWatchingRow({ isExpected }: { isExpected: boolean }) {
 function useResumable() {
   const locale = useLocale();
   const session = useSession();
+  const canPlay = useStreamingOrigin() !== null;
   return useQuery({
     queryKey: queryKeys.resumable(locale),
-    queryFn: () => getResumable(locale),
+    queryFn: () => getResumable(locale, canPlay),
     select: useWithoutRemoved(),
     enabled: session.status === "user",
   });
 }
 
 /** Without an external player, leaves out the shows whose next episode has yet to start: there is nothing to continue. */
-async function getResumable(locale: AppLocale): Promise<ProgressPage> {
+async function getResumable(locale: AppLocale, canPlay: boolean): Promise<ProgressPage> {
   const page = await unwrap(api.GET("/me/progress", { params: { query: { locale, page: 1 } } }));
-  if (streamingOrigin() !== null) return page;
+  if (canPlay) return page;
   return { ...page, items: page.items.filter(({ progress }) => progress.status !== "next_up") };
 }

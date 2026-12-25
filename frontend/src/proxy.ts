@@ -4,7 +4,7 @@ import { safeNext } from "./features/session/safe-next";
 import { routing } from "./i18n/routing";
 import { ACCESS_COOKIE } from "./lib/api/server";
 import { canOpenPages } from "./lib/api/session-check";
-import { contentSecurityPolicy } from "./lib/csp";
+import { contentSecurityPolicy, streamingDomain } from "./lib/csp";
 
 const handleLocale = createMiddleware(routing);
 const LOGIN_PAGES = routing.locales.map((locale) => `/${locale}/login`);
@@ -26,7 +26,7 @@ export default async function proxy(request: NextRequest) {
   const nonce = btoa(crypto.randomUUID());
   const policy = contentSecurityPolicy({
     nonce,
-    streamingDomain: process.env.NEXT_PUBLIC_STREAMING_DOMAIN,
+    streamingDomain: streamingDomain(),
     development: process.env.NODE_ENV === "development",
   });
 

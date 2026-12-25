@@ -47,6 +47,8 @@ services:
     restart: unless-stopped
     environment:
       BACKEND_INTERNAL_URL: http://backend:8080
+      # Bare domain of the external iframe player, without https://, for example player.example.org. Empty: no title can be played.
+      NEXT_PUBLIC_STREAMING_DOMAIN: ''
     networks: [ciolaflix]
 
   db:

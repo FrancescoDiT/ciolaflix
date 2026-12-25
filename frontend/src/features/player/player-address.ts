@@ -8,11 +8,12 @@ type PlayerAddress = {
   locale: AppLocale;
   /** Seconds to start from, null for the beginning. */
   startAt: number | null;
+  /** External streaming origin; defaults to reading NEXT_PUBLIC_STREAMING_DOMAIN. */
+  origin?: string | null;
 };
 
 /** Address of the player page on the external streaming domain, or null when none is configured. */
-export function playerAddress({ tmdbId, episode, locale, startAt }: PlayerAddress): string | null {
-  const origin = streamingOrigin();
+export function playerAddress({ tmdbId, episode, locale, startAt, origin = streamingOrigin() }: PlayerAddress): string | null {
   if (origin === null) return null;
   const path = episode ? `tv/${tmdbId}/${episode.seasonNumber}/${episode.episodeNumber}` : `movie/${tmdbId}`;
   const start = startAt === null ? "" : `&startAt=${Math.floor(startAt)}`;

@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { TmdbImage } from "@/components/media/tmdb-image";
+import { useStreamingOrigin } from "@/components/providers";
 import { Button } from "@/components/ui/button";
 import { useEpisodesProgress } from "@/features/library/use-episodes-progress";
 import { useProgress } from "@/features/library/use-progress";
@@ -14,7 +15,6 @@ import { useCurrentPath } from "@/features/session/use-current-path";
 import { useSession } from "@/features/session/use-session";
 import { Link } from "@/i18n/navigation";
 import type { Progress } from "@/lib/api/types";
-import { streamingOrigin } from "@/lib/csp";
 import { episodeLabel } from "@/lib/media-format";
 import { startFrom } from "@/lib/media-href";
 import { LoadingMark } from "./loading-mark";
@@ -115,7 +115,8 @@ function ViewingFrame({
   /** The keyboard focus is in the card of the next episode. */
   const [isChoosing, setIsChoosing] = useState(false);
   const { isLeaving, goToNext, cancelNext } = useNextEpisode({ media, episode, next, onAdvance });
-  const canPlay = streamingOrigin() !== null;
+  const origin = useStreamingOrigin();
+  const canPlay = origin !== null;
   // From the address and not from the page: going forward to the player again brings back the page of before, which would start
   // over a second time. Read once, because it leaves the address as soon as it has been used.
   const address = useSearchParams();
@@ -195,7 +196,7 @@ function ViewingFrame({
     frameRef.current?.focus({ preventScroll: true });
   };
 
-  const src = step.name === "playing" ? playerAddress({ tmdbId: media.tmdbId, episode, locale, startAt: step.startAt }) : null;
+  const src = step.name === "playing" ? playerAddress({ tmdbId: media.tmdbId, episode, locale, startAt: step.startAt, origin }) : null;
 
   /** One at a time, the most urgent first. */
   const notice = () => {

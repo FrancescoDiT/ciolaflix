@@ -3,12 +3,12 @@
 import { cn } from "cn";
 import { PlayIcon, RotateCcwIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useStreamingOrigin } from "@/components/providers";
 import { Button } from "@/components/ui/button";
 import { useProgress } from "@/features/library/use-progress";
 import { resumePosition } from "@/features/player/resume";
 import { Link } from "@/i18n/navigation";
 import type { EpisodeRef, MediaKey, Progress, SeasonSummary } from "@/lib/api/types";
-import { streamingOrigin } from "@/lib/csp";
 import { episodeLabel } from "@/lib/media-format";
 import { playHref } from "@/lib/media-href";
 import { formatClock } from "@/lib/time";
@@ -35,13 +35,14 @@ const WIDTH_FROM_TABLETS = { movie: "sm:w-70", tv: "sm:w-80" } as const;
 /** What the buttons play: the episode or the point to resume, or the one that comes next. */
 function useWatchTarget({ media, show }: WatchCtaProps) {
   const { data: progress } = useProgress(media);
+  const origin = useStreamingOrigin();
   const resumed = progress && canResume(progress, show) ? progress : null;
   const first = show?.firstEpisode ?? null;
   return {
     episode: resumed ? toEpisode(resumed) : first,
     position: resumePosition(resumed),
     isResumed: resumed !== null,
-    canPlay: streamingOrigin() !== null && (resumed !== null || show?.firstEpisode !== null),
+    canPlay: origin !== null && (resumed !== null || show?.firstEpisode !== null),
   };
 }
 

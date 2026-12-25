@@ -40,16 +40,17 @@ At every release GitHub builds the images of the backend, the frontend and the p
 1. Copy the file and replace every `change-me`. The comments say what each value is.
 2. In ZimaOS choose **+**, then *Install a customized app*, then *Import*, and paste it.
 
-The site is on port 8088 of the server, with a new and empty database in `/DATA/AppData/ciolaflix/db`. The published frontend is
-built with `NEXT_PUBLIC_STREAMING_DOMAIN` empty, so no title can be played: see below.
+The site is on port 8088 of the server, with a new and empty database in `/DATA/AppData/ciolaflix/db`. Set
+`NEXT_PUBLIC_STREAMING_DOMAIN` under `frontend` to enable playback: see below.
 
 To update, open the settings of the app in ZimaOS and save them: it pulls the images again.
 
 ### Playback
 
-There are no trailers. Titles are played by an external iframe player, set with `NEXT_PUBLIC_STREAMING_DOMAIN` in `.env`: the
-bare domain without `https://`, for example `player.example.org`. After changing it, rebuild the frontend with
-`docker compose up --build --wait`. When it is empty no title can be played, and the pages say that it is not available yet.
+There are no trailers. Titles are played by an external iframe player, set with `NEXT_PUBLIC_STREAMING_DOMAIN` in `.env` (or
+under `frontend.environment` in `compose.zimaos.yaml`): the bare domain without `https://`, for example `player.example.org`.
+It is read at startup, so restarting the frontend (`docker compose up -d`) applies changes without rebuilding. When it is empty
+no title can be played, and the pages say that it is not available yet.
 
 Movies load `https://<domain>/movie/{id}?lang={locale}` and TV episodes load
 `https://<domain>/tv/{id}/{season}/{episode}?lang={locale}` (with `&startAt={seconds}` when resuming). All movies and aired TV

@@ -10,6 +10,7 @@ import { Navbar } from "@/components/layout/navbar";
 import { Providers } from "@/components/providers";
 import { fontVariables } from "@/fonts";
 import { routing } from "@/i18n/routing";
+import { streamingOrigin } from "@/lib/csp";
 import "../globals.css";
 
 export async function generateMetadata({ params }: LayoutProps<"/[locale]">): Promise<Metadata> {
@@ -38,6 +39,7 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
   if (!hasLocale(routing.locales, locale)) notFound();
   const t = await getTranslations({ locale, namespace: "common" });
   const nonce = (await headers()).get("x-nonce") ?? undefined;
+  const origin = streamingOrigin();
 
   return (
     // next-themes writes the theme class before hydration.
@@ -51,7 +53,7 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
     >
       <body className="relative flex min-h-svh flex-col">
         <NextIntlClientProvider>
-          <Providers nonce={nonce}>
+          <Providers nonce={nonce} streamingOrigin={origin}>
             <a
               href="#content"
               className="fixed top-3 left-3 z-50 -translate-y-20 rounded-lg bg-foreground px-5 py-2.5 font-semibold text-background transition focus:translate-y-0"

@@ -5,9 +5,16 @@ type CspOptions = {
 };
 
 const STREAMING_DOMAIN = /^([a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::\d+)?)\/?$/i;
+// Bracket access with a variable prevents Next.js from inlining NEXT_PUBLIC_* as empty during Docker build.
+const STREAMING_DOMAIN_ENV = "NEXT_PUBLIC_STREAMING_DOMAIN";
+
+/** Raw value of the external streaming domain env var, read at runtime rather than inlined by Next.js. */
+export function streamingDomain(): string {
+  return process.env[STREAMING_DOMAIN_ENV] ?? "";
+}
 
 /** External streaming origin when configured as a bare domain (for example player.example.org), or null. */
-export function streamingOrigin(domain: string | undefined = process.env.NEXT_PUBLIC_STREAMING_DOMAIN): string | null {
+export function streamingOrigin(domain: string | undefined = streamingDomain()): string | null {
   const host = STREAMING_DOMAIN.exec(domain?.trim() ?? "")?.[1];
   if (!host || host.includes("..")) return null;
   try {

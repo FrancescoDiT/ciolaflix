@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, type RefObject } from "react";
-import { streamingOrigin } from "@/lib/csp";
+import { useStreamingOrigin } from "@/components/providers";
 import { parsePlayerEvent, type PlayerEvent } from "./player-message";
 
 type OriginApi = { from(value: unknown): { isSameOrigin(other: unknown): boolean } };
@@ -35,9 +35,9 @@ export function usePlayerMessages(
   onEvent: (event: PlayerEvent) => void,
 ) {
   const notify = useEffectEvent(onEvent);
+  const expectedOrigin = useStreamingOrigin();
 
   useEffect(() => {
-    const expectedOrigin = streamingOrigin();
     if (expectedOrigin === null) return undefined;
     const onMessage = (event: MessageEvent<unknown>) => {
       const frame = frameRef.current?.contentWindow;
@@ -48,5 +48,5 @@ export function usePlayerMessages(
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [frameRef]);
+  }, [frameRef, expectedOrigin]);
 }

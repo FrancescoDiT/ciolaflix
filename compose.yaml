@@ -41,11 +41,7 @@ services:
       db: { condition: service_healthy }
 
   frontend:
-    build:
-      context: .
-      dockerfile: frontend/Dockerfile
-      args:
-        NEXT_PUBLIC_STREAMING_DOMAIN: ${NEXT_PUBLIC_STREAMING_DOMAIN:-}
+    build: { context: ., dockerfile: frontend/Dockerfile }
     restart: unless-stopped
     environment:
       BACKEND_INTERNAL_URL: http://backend:8080

@@ -26,9 +26,9 @@ In development `/it/dev/ui` shows every component. The page does not exist in th
 | `BACKEND_INTERNAL_URL` | Backend address as seen by the Next.js server | `http://localhost:8080` |
 | `NEXT_PUBLIC_STREAMING_DOMAIN` | Bare domain of the external iframe player, without `https://` (for example `player.example.org`). When empty no title can be played | none |
 
-`BACKEND_INTERNAL_URL` is read at startup and never reaches the browser. `NEXT_PUBLIC_STREAMING_DOMAIN` is
-inlined at build time (passed as a build arg and environment variable in `compose.yaml`) and reaches the browser, so rebuild
-the frontend image after changing it. For development, copy `.env.example` to `.env.local`.
+`BACKEND_INTERNAL_URL` and `NEXT_PUBLIC_STREAMING_DOMAIN` are both read at server startup, so the same image works in every
+environment without rebuilding. `BACKEND_INTERNAL_URL` never reaches the browser; the layout passes the resolved streaming
+origin to client components. For development, copy `.env.example` to `.env.local`.
 
 `API_REWRITE=1` makes Next.js forward `/api/v1` in production too, and is only for the tests: in the full system the
 reverse proxy does it.
